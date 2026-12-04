@@ -486,7 +486,7 @@ var FORCED = [
    cond:function(s){ return s.flags.indexOf("子为太子")>=0 && s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("有子嗣")>=0 && s.flags.indexOf("摄政")<0; },
    text:"新帝年轻，坐在龙椅上，殿下的人都在看他能不能坐稳。百官等着，等一个能的、也敢的人。",
    opts:[
-     {t:"临朝摄政", eff:{心机:5}, flag:["摄政"], r:"帘子落下来。你听见自己说：有事，奏。"},
+     {t:"临朝摄政", eff:{心机:5}, flag:["摄政","太后"], r:"帘子落下来。你听见自己说：有事，奏。"},
      {t:"还政于帝，安享尊荣", eff:{}, flag:["还政"], r:"你亲手把玉玺放回他手里。他抬头看你，眼里什么也没有。"}
    ]},
 
@@ -560,6 +560,20 @@ function rnd(n){ return Math.floor(Math.random()*n); }
 function pick(arr){ return arr[rnd(arr.length)]; }
 function has(f){ return S.flags.indexOf(f)>=0; }
 function addFlag(f){ if(!has(f)) S.flags.push(f); }
+/* 太后与摄政：不再按后宫位份显示，也不再参与晋位 */
+function isDowager(){ return has("太后") || has("摄政") || (has("皇帝驾崩") && has("子为太子")); }
+function displayRank(){
+  if(has("摄政")) return "摄政太后";
+  if(isDowager()) return "皇太后";
+  return RANKS[S.rank];
+}
+function endingRank(){
+  if(S.ending==="nvdi") return "女帝";
+  if(S.ending==="taihou") return "皇太后";
+  if(has("摄政")) return "摄政太后";
+  if(isDowager()) return "皇太后";
+  return RANKS[S.rank];
+}
 
 /* ============ 世界 · 年号与人名 ============ */
 function cnNum(n){
@@ -755,6 +769,7 @@ var ASCEND = [
 function tryPromote(){
   var i = S.rank;
   if(i >= RANKS.length-1) return {ok:false, msg:"你已是中宫之主。再往上的位置，宫墙外才有。"};
+  if(isDowager()) return null;
   if(has("皇帝驾崩")) return null;
   var p = PROMO[i];
 
@@ -833,6 +848,7 @@ function pickEvents(){
   /* 日常填充：只在正经事件凑不满三件时才用，不挤占剧情 */
   function fillerOk(e){
     if(!e.filler) return false;
+    if(isDowager()) return false;
     if(e.rankMin!=null && S.rank < e.rankMin) return false;
     if(e.rankMax!=null && S.rank > e.rankMax) return false;
     if(e.cond && !e.cond(S) && !has("皇帝驾崩")) return false;
@@ -983,6 +999,7 @@ function afterOption(){
   if(res && has("退位")){ showEnding("chuilian"); return; }
   if(res && has("青灯")){ showEnding("qingdeng"); return; }
   if(res && has("和离")){ showEnding("heli"); return; }
+  if(res && has("子为太子")) addFlag("太后");
   if(res && has("守陵")){ showEnding("yilao"); return; }
   if(res && has("还政")){ showEnding(has("子为太子") ? "taihou" : "muyi"); return; }
 
@@ -1106,12 +1123,13 @@ var app = document.getElementById("app");
 
 function statLine(){
   var inPro = (S.phase === "prologue" || S.phase === "proResult");
+  var keys = isDowager() ? STATS.filter(function(k){ return k !== "恩宠"; }) : STATS;
   return '<div class="bar">' +
     '<span>' + eraLabel() + '</span>' +
     (inPro ? '<span>入宫之初</span>' : '<span>第 <b>' + S.year + '</b> 年</span>') +
     '<span>年 <b>' + S.age + '</b> 岁</span>' +
-    '<span class="rank">' + RANKS[S.rank] + '</span>' +
-    STATS.map(function(k){ return '<span>' + k + ' <b>' + Math.round(S.stats[k]) + '</b></span>'; }).join("") +
+    '<span class="rank">' + displayRank() + '</span>' +
+    keys.map(function(k){ return '<span>' + k + ' <b>' + Math.round(S.stats[k]) + '</b></span>'; }).join("") +
     '<span>银两 <b>' + S.money + '</b></span>' +
     (S.non议>0 ? '<span>非议 <b>' + S.non议 + '</b></span>' : '') +
     '</div>';
@@ -1168,16 +1186,22 @@ function render(){
   if(S.phase === "settle"){
     h += '<h2>' + S.year + ' 年 · 岁末</h2>';
     S.log.forEach(function(t){ h += '<div class="log">' + t + '</div>'; });
-    if(S.promo){
+    if(S.promo && !isDowager()){
       h += '<div class="promo ' + (S.promo.ok ? "ok" : "fail") + '">';
       h += '<div class="pt">' + (S.promo.ok ? "晋　位" : "未　晋") + '</div>';
       h += '<div class="pb">' + fillNames(S.promo.msg) + '</div>';
       h += '</div>';
     }
     if(S.year===1) h += '<div class="log">（第一年过去，你在这个宫里，算是站稳了脚。）</div>';
+    if(isDowager()){
+      h += '<div class="sys">你已是太后，不再参与后宫晋位。可继续听政，也可退居慈宁宫，结束这一局。</div>';
+    }
 
     h += '<div style="height:14px"></div>';
     h += '<button data-act="nextYear">过完这一年，继续</button>';
+    if(isDowager()){
+      h += '<button class="primary" data-act="retire">退居慈宁宫，结束这一局</button>';
+    }
   }
 
   h += '<div class="foot"><a href="#" data-act="gallery">结局图鉴（' + gallery().length + ' / 16）</a></div>';
@@ -1308,7 +1332,7 @@ function renderEnding(){
   h += '<div class="en">' + e.name + '</div>';
   h += '<div>' + e.bio + '</div>';
   h += '<div style="height:14px"></div>';
-  h += '<div class="note">' + e.type + '结局 · 享年 ' + S.age + ' 岁 · 终于 ' + RANKS[S.rank] + ' · 第 ' + S.year + ' 年</div>';
+  h += '<div class="note">' + e.type + '结局 · 享年 ' + S.age + ' 岁 · 终于 ' + endingRank() + ' · 第 ' + S.year + ' 年</div>';
   h += '</div>';
   h += '<div style="height:16px"></div>';
   h += '<button class="primary" data-act="restart">再来一局</button>';
@@ -1357,6 +1381,12 @@ app.addEventListener("click", function(ev){
   if(act === "proNext"){ proNext(); return; }
   if(act === "next"){ afterOption(); return; }
   if(act === "nextYear"){ nextYear(); return; }
+  if(act === "retire"){
+    S.flags = S.flags.filter(function(f){ return f !== "摄政"; });
+    addFlag("太后");
+    showEnding("taihou");
+    return;
+  }
   if(act === "end"){ showEnding(el.getAttribute("data-id")); return; }
   if(act === "restart"){ restart(); return; }
 });

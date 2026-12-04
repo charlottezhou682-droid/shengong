@@ -381,7 +381,7 @@ window.EVENTS2 = [
 
 /* ========== 摄政后的朝局日常（先帝已崩，不再出现旧帝） ========== */
 {id:"H01", title:"奏折", years:[30,99], rankMin:0, w:5, once:false, postDeath:true,
- cond:function(s){ return s.flags.indexOf("摄政")>=0; },
+ cond:function(s){ return s.flags.indexOf("摄政")>=0 || s.flags.indexOf("太后")>=0; },
  text:"新帝年幼，折子先送到帘前。{首辅}站在下首，等你落笔。\n今日这一本，是要动一位老臣的兵权。",
  opts:[
   {t:"准了，换上一个听话的", eff:{心机:3,人缘:-3}, extra:"non议", r:"兵符换了手。有人在殿下低头，有人在殿下记恨。"},
@@ -390,7 +390,7 @@ window.EVENTS2 = [
  ]},
 
 {id:"H02", title:"边报", years:[30,99], rankMin:0, w:5, once:false, postDeath:true,
- cond:function(s){ return s.flags.indexOf("摄政")>=0; },
+ cond:function(s){ return s.flags.indexOf("摄政")>=0 || s.flags.indexOf("太后")>=0; },
  text:"北境八百里加急送到帘前。雪封了路，三座戍堡断了粮。\n军报末尾写着：请旨定夺。",
  opts:[
   {t:"开内库，先发粮饷", eff:{银两:-200,人缘:5}, r:"银子出宫那日，你亲自送到宫门。领兵的将领跪下来，磕了一个头。"},
@@ -399,7 +399,7 @@ window.EVENTS2 = [
  ]},
 
 {id:"H03", title:"内库", years:[30,99], rankMin:0, w:5, once:false, postDeath:true,
- cond:function(s){ return s.flags.indexOf("摄政")>=0; },
+ cond:function(s){ return s.flags.indexOf("摄政")>=0 || s.flags.indexOf("太后")>=0; },
  text:"内库的账送到你手里，比去年薄了三成。管库的太监跪在下面，额上全是汗。\n他说：先帝在时，就是这个数。",
  opts:[
   {t:"一笔一笔查下去", eff:{心机:5,人缘:-3}, r:"查到第七天，管库的太监投了井。账上的窟窿，补上了一半。"},
