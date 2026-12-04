@@ -483,8 +483,8 @@ var FORCED = [
    ]},
 
   {id:"C_CHUI", title:"垂帘", once:true, w:99,
-   cond:function(s){ return (s.rank>=8 || s.flags.indexOf("子为太子")>=0) && s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("有子嗣")>=0 && s.flags.indexOf("摄政")<0; },
-   text:"新帝年幼，坐在龙椅上还够不着地。百官在殿下等着，等一个能的、也敢的人。",
+   cond:function(s){ return s.flags.indexOf("子为太子")>=0 && s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("有子嗣")>=0 && s.flags.indexOf("摄政")<0; },
+   text:"新帝年轻，坐在龙椅上，殿下的人都在看他能不能坐稳。百官等着，等一个能的、也敢的人。",
    opts:[
      {t:"临朝摄政", eff:{心机:5}, flag:["摄政"], r:"帘子落下来。你听见自己说：有事，奏。"},
      {t:"还政于帝，安享尊荣", eff:{}, flag:["还政"], r:"你亲手把玉玺放回他手里。他抬头看你，眼里什么也没有。"}
@@ -511,7 +511,12 @@ var FORCED = [
 
   {id:"C_GUOSANG", title:"国丧", once:true, w:99,
    cond:function(s){ return s.year>=30 && s.flags.indexOf("皇帝驾崩")<0; },
-   text:"钟声从紫微宫一路传出来，撞在宫墙上，又撞回来，一下一下，敲了整整九遍。\n{太医}跪在殿外，头也不敢抬，说：圣躬，宾天了。{皇后}的哭声从坤宁宫那边传过来，隔了三重宫门，还是听得见。",
+   text:function(s){
+     var head = "钟声从紫微宫一路传出来，撞在宫墙上，又撞回来，一下一下，敲了整整九遍。\n{太医}跪在殿外，头也不敢抬，说：圣躬，宾天了。";
+     if(s.rank>=8) return head + "\n你站在灵前，身后是六宫的哭声。从今日起，这座宫里再没有别人能站在你前面。";
+     if(s.flags.indexOf("废后")>=0) return head + "\n坤宁宫空着。哭声从西苑那边传过来，隔了三重宫门，还是听得见。";
+     return head + "\n{皇后}的哭声从坤宁宫那边传过来，隔了三重宫门，还是听得见。";
+   },
    opts:[
      {t:"守灵三月，寸步不离", eff:{健康:-8, 恩宠:5}, flag:["皇帝驾崩","新帝"], r:"你跪了九十天。膝盖坏了，往后再没跪过谁。"},
      {t:"抢先稳住新帝与朝局", eff:{心机:6}, flag:["皇帝驾崩","新帝","从龙"], r:"你在灵前就换了称呼。有人骂你，也有人跟着你换了。"},
@@ -750,6 +755,7 @@ var ASCEND = [
 function tryPromote(){
   var i = S.rank;
   if(i >= RANKS.length-1) return {ok:false, msg:"你已是中宫之主。再往上的位置，宫墙外才有。"};
+  if(has("皇帝驾崩")) return null;
   var p = PROMO[i];
 
   if(S.yearsAtRank < p.min){
@@ -795,8 +801,12 @@ function pickEvents(){
     if(f.cond(S)){ out.push(f); if(f.once) S.fired.push(f.id); break; }
   }
 
+  var childForced = out.some(function(f){ return f.id === "C_CHILD"; });
+
   function strict(e){
     if(e.filler) return false;
+    if(childForced && e.id === "B02") return false;
+    if(has("皇帝驾崩") && !e.postDeath) return false;
     if(e.once && S.fired.indexOf(e.id)>=0) return false;
     if(e.years){
       if(S.year < e.years[0]) return false;
@@ -812,6 +822,8 @@ function pickEvents(){
   /* 宽松：只放宽年份，位份上下限仍要守住，免得低品级事件落到高位份头上 */
   function loose(e){
     if(e.filler) return false;
+    if(childForced && e.id === "B02") return false;
+    if(has("皇帝驾崩") && !e.postDeath) return false;
     if(e.once && S.fired.indexOf(e.id)>=0) return false;
     if(e.timeline && e.years && S.year > e.years[1]) return false;
     if(e.rankMin!=null && S.rank < e.rankMin) return false;
@@ -823,7 +835,8 @@ function pickEvents(){
     if(!e.filler) return false;
     if(e.rankMin!=null && S.rank < e.rankMin) return false;
     if(e.rankMax!=null && S.rank > e.rankMax) return false;
-    return !(e.cond && !e.cond(S));
+    if(e.cond && !e.cond(S) && !has("皇帝驾崩")) return false;
+    return true;
   }
 
   var pool = EVENTS.filter(strict);
@@ -835,6 +848,8 @@ function pickEvents(){
     var recent = S.recent || [];
     EVENTS.forEach(function(e){
       if(e.filler) return;
+      if(childForced && e.id === "B02") return;
+      if(has("皇帝驾崩") && !e.postDeath) return;
       if(pool.indexOf(e) >= 0) return;
       if(e.timeline && e.years && S.year > e.years[1]) return;
       if(e.cond && !e.cond(S)) return;
@@ -873,20 +888,21 @@ function autoEnding(){
   if(S.weakYears >= 4) return "fengdian";
   if(has("巫蛊")) return "cisi";
   if(has("清君侧")) return "cisi";
-  /* 低阶失宠先入冷宫；高阶失宠才可能被赐死 */
-  if(S.coldYears >= 2) return "lenggong";
-  if(has("外戚案") && (st.心机<60 || st.恩宠<40)) return "zhulian";
-  if(st.恩宠<=5 && st.心机>=85 && S.rank>=5) return "cisi";
+  /* 先帝驾崩后，后宫的失宠、冷宫、外戚案不再作为结算依据 */
+  if(!has("皇帝驾崩")){
+    if(S.coldYears >= 2) return "lenggong";
+    if(has("外戚案") && (st.心机<60 || st.恩宠<40)) return "zhulian";
+    if(st.恩宠<=5 && st.心机>=85 && S.rank>=5) return "cisi";
+  }
   if(has("皇帝驾崩") && S.rank<2) return "xunzang";
   return null;
 }
 
 function deathEnding(){
   var st = S.stats;
-  /* 位份先定：只要做到皇后，就是“正位中宫”，不再另算太后 */
-  if(S.rank>=8) return "muyi";
-  /* 没到皇后的，孩子登基才是“皇太后” */
+  /* 孩子登基，先算皇太后；孩子没登基而你是皇后，才算正位中宫 */
   if(has("子为太子")) return "taihou";
+  if(S.rank>=8) return "muyi";
   if(has("有子嗣")){
     return S.rank>=6 ? "anxiang" : "muzi";
   }
@@ -927,7 +943,7 @@ function startYear(){
 function chooseOption(oi){
   var ev = S.queue[S.qi];
   var op = ev.opts[oi];
-  var res = {title:"", text:"", check:null, eff:null, shielded:false, sys:[]};
+  var res = {title:"", text:"", check:null, eff:null, shielded:false, sys:[], eventId:ev.id};
 
   if(op.chk){
     var r = rollCheck(op.chk.stat, op.chk.dc, op.chk.flat);
@@ -968,7 +984,7 @@ function afterOption(){
   if(res && has("青灯")){ showEnding("qingdeng"); return; }
   if(res && has("和离")){ showEnding("heli"); return; }
   if(res && has("守陵")){ showEnding("yilao"); return; }
-  if(res && has("还政")){ showEnding(S.rank>=8 ? "muyi" : (has("子为太子") ? "taihou" : "muyi")); return; }
+  if(res && has("还政")){ showEnding(has("子为太子") ? "taihou" : "muyi"); return; }
 
   /* 皇帝驾崩：没到中宫的，位份就此停住；到了中宫却没子嗣的，也只能止步。
      若孩子已是太子、又在灵前稳住了朝局，则可继续走“垂帘”一线；
@@ -977,8 +993,11 @@ function afterOption(){
     S.deathResolved = true;
     var canRegent = has("子为太子") && has("从龙");
     var canWidow = !has("有子嗣") && S.rank>=2 && S.rank<8 && !has("已回宫") && !(S.stats.恩宠>=70 && S.rank>=5);
-    if(!canRegent && !canWidow && (S.rank < 8 || !has("有子嗣"))){ showEnding(deathEnding()); return; }
+    if(!canRegent && !canWidow){ showEnding(deathEnding()); return; }
   }
+
+  /* 国丧之后，这一年不再排旧帝的后宫事件，直接年末结算 */
+  if(res && res.eventId==="C_GUOSANG"){ S.pending=null; settle(); return; }
 
   var auto = autoEnding();
   if(auto){ showEnding(auto); return; }
@@ -994,18 +1013,23 @@ function settle(){
   S.age++;
   S.yearsAtRank++;
 
-  if(S.age>=30 && S.age<45){
-    S.stats.恩宠 = clamp(S.stats.恩宠-1,0,100);
-    log.push("镜子里多了一道细纹。他昨夜没来，你也已经不太等了。");
-  }
-  if(S.age>=38 && S.age<45){
-    S.stats.健康 = clamp(S.stats.健康-1,0,100);
-    log.push("入秋后总是咳。太医说是旧年落下的病根，只能养着。");
-  }
-  if(S.age>=45){
-    S.stats.恩宠 = clamp(S.stats.恩宠-2,0,100);
+  if(!has("皇帝驾崩")){
+    if(S.age>=30 && S.age<45){
+      S.stats.恩宠 = clamp(S.stats.恩宠-1,0,100);
+      log.push("镜子里多了一道细纹。他昨夜没来，你也已经不太等了。");
+    }
+    if(S.age>=38 && S.age<45){
+      S.stats.健康 = clamp(S.stats.健康-1,0,100);
+      log.push("入秋后总是咳。太医说是旧年落下的病根，只能养着。");
+    }
+    if(S.age>=45){
+      S.stats.恩宠 = clamp(S.stats.恩宠-2,0,100);
+      S.stats.健康 = clamp(S.stats.健康-2,0,100);
+      log.push("你开始怕冷。宫里的新人对你行礼时，眼神里带着打量。岁月不饶人。");
+    }
+  }else if(S.age>=38){
     S.stats.健康 = clamp(S.stats.健康-2,0,100);
-    log.push("你开始怕冷。宫里的新人对你行礼时，眼神里带着打量。岁月不饶人。");
+    log.push("你开始怕冷。殿里的炭添得比往年早，批折子的手也慢了下来。");
   }
 
   if(S.stats.恩宠<=5) S.coldYears++; else S.coldYears = 0;
@@ -1117,7 +1141,8 @@ function render(){
     var ev = S.queue[S.qi];
     h += '<div class="event">';
     h += '<div class="t">' + (ev.special ? '<span class="tag">特殊事件</span>' : '') + fillNames(ev.title) + '</div>';
-    h += '<div class="txt">' + fillNames(ev.text).replace(/\n/g,"<br>") + '</div>';
+    var evText = (typeof ev.text === "function") ? ev.text(S) : ev.text;
+    h += '<div class="txt">' + fillNames(evText).replace(/\n/g,"<br>") + '</div>';
     h += '</div>';
     h += '<div class="note">本年 ' + (S.qi+1) + ' / ' + S.queue.length + ' 件事</div>';
     h += '<div style="height:10px"></div>';
