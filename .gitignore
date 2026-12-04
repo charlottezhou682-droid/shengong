@@ -1,0 +1,6 @@
+.DS_Store
+.trae-html-share-packages/
+.screenshots/
+.vscode/
+.idea/
+*.zip

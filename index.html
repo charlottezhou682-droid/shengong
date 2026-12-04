@@ -1,0 +1,1346 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深宫 · 一年一局</title>
+<style>
+  :root{
+    --ink:#1a1a1a; --ink-soft:#555; --ink-faint:#8a8a8a;
+    --paper:#fbfaf7; --line:#ded9d0; --line-soft:#eae6df;
+    --seal:#8c2f22;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; padding:24px 16px 64px;
+    background:var(--paper); color:var(--ink);
+    font-family:"Songti SC","SimSun",Georgia,serif;
+    font-size:16px; line-height:1.85;
+  }
+  #app{max-width:640px;margin:0 auto;}
+  h1{font-size:22px;font-weight:normal;letter-spacing:4px;margin:0 0 4px;}
+  h2{font-size:17px;font-weight:normal;margin:28px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line);}
+  p{margin:0 0 12px;}
+  .sub{color:var(--ink-faint);font-size:13px;letter-spacing:1px;}
+  .hr{height:1px;background:var(--line-soft);margin:18px 0;}
+  .bar{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink-soft);margin-bottom:10px;}
+  .bar b{font-weight:normal;color:var(--ink);}
+  .rank{color:var(--seal);}
+  button{
+    font-family:inherit; font-size:15px; color:var(--ink);
+    background:transparent; border:1px solid var(--line);
+    padding:9px 14px; margin:0 8px 10px 0; cursor:pointer;
+    border-radius:2px; text-align:left; line-height:1.6;
+  }
+  button:hover{background:#f2eee7;border-color:#c9c2b6;}
+  button.primary{border-color:var(--seal);color:var(--seal);}
+  button.primary:hover{background:#f7ece9;}
+  button:disabled{color:#b5b0a8;border-color:var(--line-soft);cursor:default;}
+  .opt{display:block;width:100%;margin:0 0 10px;}
+  .event{border-left:2px solid var(--line);padding-left:16px;margin:6px 0 18px;}
+  .event .t{font-size:15px;letter-spacing:1px;color:var(--seal);margin-bottom:6px;}
+  .event .txt{font-size:15.5px;}
+  .result{background:#f4f1ea;padding:12px 14px;margin:0 0 14px;font-size:15px;}
+  .log{font-size:14px;color:var(--ink-soft);margin:0 0 6px;}
+  .log .up{color:#3f6b3a;}
+  .log .down{color:var(--seal);}
+  .bgcard{border:1px solid var(--line);padding:14px;margin-bottom:12px;cursor:pointer;}
+  .bgcard.sel{border-color:var(--seal);background:#faf3f1;}
+  .bgcard .n{font-size:16px;letter-spacing:1px;}
+  .bgcard .d{font-size:13px;color:var(--ink-soft);margin:4px 0 6px;}
+  .bgcard .s{font-size:12.5px;color:var(--ink-faint);}
+  input[type=text]{
+    font-family:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);
+    background:transparent;color:var(--ink);border-radius:2px;width:180px;
+  }
+  .gal{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px;}
+  .cell{border:1px solid var(--line-soft);padding:10px 8px;text-align:center;min-height:74px;}
+  .cell.on{border-color:var(--seal);background:#faf3f1;}
+  .cell .g{font-size:20px;line-height:1.4;color:#cdc6bb;}
+  .cell.on .g{color:var(--seal);}
+  .cell .nm{font-size:13px;}
+  .cell .ht{font-size:11.5px;color:var(--ink-faint);line-height:1.5;}
+  .end{border:1px solid var(--line);padding:20px;margin-top:10px;}
+  .end .en{font-size:22px;letter-spacing:6px;color:var(--seal);margin-bottom:10px;}
+  .foot{margin-top:32px;font-size:12px;color:var(--ink-faint);text-align:center;}
+  a{color:var(--seal);}
+  .note{font-size:13px;color:var(--ink-faint);}
+
+  /* —— 系统提示：与剧情文本区分开 —— */
+  .sys{
+    margin:10px 0;padding:9px 12px;font-size:13.5px;line-height:1.75;
+    color:#41606e;background:#f1f5f7;border-left:2px solid #a8bcc6;
+  }
+  .sys b{font-weight:normal;color:#2c4a58;}
+  .sys .up{color:#3f6b3a;}
+  .sys .down{color:var(--seal);}
+
+  /* —— 晋位结果：单独强调 —— */
+  .promo{margin:18px 0 6px;padding:14px 16px;border-left:3px solid var(--line);background:#f5f2ea;}
+  .promo .pt{font-size:15px;letter-spacing:3px;margin-bottom:6px;}
+  .promo .pb{font-size:15px;line-height:1.9;}
+  .promo.ok{border-color:#9a7b34;background:#fbf6e8;}
+  .promo.ok .pt{color:#8a6a24;}
+  .promo.ok .pb{color:#4a3c17;}
+  .promo.fail{border-color:#b3a99a;background:#f4f1ec;}
+  .promo.fail .pt{color:#7d7365;}
+  .promo.fail .pb{color:#5b544a;}
+
+  /* —— 特殊事件标记 —— */
+  .tag{display:inline-block;font-size:11.5px;letter-spacing:1px;padding:1px 6px;
+       border:1px solid #9a7b34;color:#8a6a24;margin-right:8px;vertical-align:2px;font-weight:normal;}
+
+  /* —— 位份徽标 —— */
+  .badge{display:inline-block;border:1px solid var(--line);padding:1px 8px;font-size:12.5px;
+         letter-spacing:2px;color:var(--ink-soft);margin-left:6px;vertical-align:2px;}
+  .badge.hi{border-color:#9a7b34;color:#8a6a24;}
+
+  /* —— 事件标题与年份感 —— */
+  .event .t{font-size:15px;letter-spacing:2px;color:var(--seal);margin-bottom:8px;}
+  .event .t small{font-size:12px;letter-spacing:1px;color:var(--ink-faint);margin-left:8px;}
+  .txt{font-size:16px;line-height:2.0;}
+  .opt{font-size:15.5px;line-height:1.8;}
+
+  /* —— 世界观 · 本朝人物 —— */
+  .worldbox{border:1px solid var(--line-soft);padding:14px 16px;margin-bottom:14px;background:#fcfbf8;}
+  .worldbox .wl{font-size:13px;color:var(--ink-faint);letter-spacing:1px;margin-bottom:8px;}
+  .worldbox .wrow{font-size:14px;line-height:1.9;}
+  .worldbox .wrow b{font-weight:normal;color:var(--seal);letter-spacing:1px;}
+  .worldbox .wrow span{color:var(--ink-soft);}
+
+  /* —— 序章 —— */
+  .prog{font-size:12.5px;letter-spacing:2px;color:var(--ink-faint);margin:2px 0 14px;}
+  .place{font-size:12.5px;letter-spacing:2px;color:var(--ink-faint);margin-left:8px;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="world.js"></script>
+<script src="events.js"></script>
+<script src="events2.js"></script>
+<script>
+"use strict";
+
+/* ============ 常量 ============ */
+var LS_SAVE = "gongdou_save_v1";
+var LS_GAL  = "gongdou_gal_v1";
+
+var RANKS = ["官女子","答应","常在","贵人","嫔","妃","贵妃","皇贵妃","皇后"];
+var STATS = ["恩宠","心机","人缘","健康","气运"];
+
+/* 晋位：index i 表示 RANKS[i] -> RANKS[i+1] */
+var PROMO = [
+  {min:1, need:{恩宠:22}},
+  {min:1, need:{恩宠:32, 心机:18}},
+  {min:1, need:{恩宠:45, 心机:30, 人缘:25}},
+  {min:2, need:{恩宠:55, 心机:40, 人缘:35}},
+  {min:2, need:{恩宠:65, 心机:50}},
+  {min:2, need:{恩宠:72, 心机:60, 人缘:50}},
+  {min:3, need:{恩宠:80, 心机:70, 人缘:55}},
+  {min:2, need:{恩宠:82, 心机:72, 人缘:58, 健康:42}}
+];
+
+var BACKGROUNDS = [
+  { id:"scholar", name:"书香门第",
+    desc:"父亲是清流言官，家学渊源，从小在书堆里长大。",
+    stats:{恩宠:15, 心机:35, 人缘:30, 健康:75, 气运:55}, money:80,
+    talent:"识文断字", talentDesc:"文书、朝政、拟旨类判定 +12" },
+  { id:"general", name:"将门虎女",
+    desc:"边镇武将之女，自幼习武，皮实耐打。",
+    stats:{恩宠:20, 心机:15, 人缘:15, 健康:95, 气运:60}, money:120,
+    talent:"弓马娴熟", talentDesc:"受伤时健康损耗 -30%" },
+  { id:"merchant", name:"商贾明珠",
+    desc:"巨富盐商独女，最会看人眼色，也最不缺银子。",
+    stats:{恩宠:30, 心机:15, 人缘:30, 健康:75, 气运:45}, money:300,
+    talent:"银钱通神", talentDesc:"每年可用 120 两抹平一次负面事件的一半" }
+];
+
+var SURNAME = ["沈","谢","裴","顾","陆","苏","柳","温","崔","薛","宋","卫","程","卢","韩","荀","姜","秦","阮","江"];
+var GIVEN1  = ["明","昭","清","知","如","令","和","静","怀","照","韵","微","拾","元","长","念","清","望","绾","归"];
+var GIVEN2  = ["之","烛","月","音","雪","照","衣","川","舟","棠","枝","辞","霜","宁","禾","鹤","楼","书","晚","鸢"];
+var BLACKLIST = ["武则天","媚娘","则天","玉环","甄嬛","如懿","嬛嬛","慈禧","华妃","浣碧","令妃","香妃","杨贵妃"];
+
+var ENDINGS = {
+  muyi:      {name:"正位中宫", type:"登顶", glyph:"凤", hint:"你是他的皇后",
+              bio:"册礼那日，你走过九重丹陛。从此六宫无主，唯你一人。中宫的位置，只认你一个名字。"},
+  taihou:    {name:"皇太后", type:"登顶", glyph:"慈", hint:"新帝的生母",
+              bio:"新帝登基那日，你在太和殿受册。百官跪下去，山呼声一层一层传上来。你想起入宫那年，数过的九十九块砖。"},
+  chongguan: {name:"宠冠六宫", type:"登顶", glyph:"霞", hint:"传闻有人盛宠不衰",
+              bio:"他要的从来不是一位皇后，只是你。名分给不了，旁的都给尽了。"},
+  chuilian:  {name:"垂帘听政", type:"登顶", glyph:"帘", hint:"帘后之影",
+              bio:"珠帘在你身后落下。那只手，比龙椅更稳。"},
+  nvdi:      {name:"女帝", type:"终极", glyph:"鼎", hint:"碑上无字",
+              bio:"受禅之日，无人敢抬头。碑上无字，天下自书。"},
+  anxiang:   {name:"安享尊荣", type:"终局", glyph:"牡", hint:"从此不问前朝事",
+              bio:"从此不问前朝事，只养一院牡丹。花开了又落，没人来吵你。"},
+  muzi:      {name:"晚景有靠", type:"终局", glyph:"嗣", hint:"孩子没登基，可他是你的",
+              bio:"孩子没能坐上那个位子，可他是你的。宫里再大的风，也吹不到你窗下。"},
+  yilao:     {name:"深宫遗老", type:"终局", glyph:"砖", hint:"宫砖记得你",
+              bio:"宫里换了三任主子，你还认得每一块砖。新来的小丫头叫你一声太妃。"},
+  heli:      {name:"和离出宫", type:"终局", glyph:"门", hint:"宫门在身后合上",
+              bio:"宫门在身后合上，你终于敢回头。原来天是这么大一片。"},
+  qingdeng:  {name:"青灯古佛", type:"终局", glyph:"灯", hint:"钟声一日三响",
+              bio:"钟声一日三响，够你想清一辈子。香灰落下来，像一场不会停的雪。"},
+  cisi:      {name:"赐自尽", type:"陨落", glyph:"绫", hint:"白绫三尺",
+              bio:"白绫三尺，也算恩典。你把它理得很齐，像理一生的账。"},
+  lenggong:  {name:"冷宫终老", type:"陨落", glyph:"锁", hint:"锈死的门轴",
+              bio:"门轴锈死那天，你数到第一万四千个日头。后来就不数了。"},
+  baobi:     {name:"暴毙", type:"陨落", glyph:"糕", hint:"半块糕点",
+              bio:"太医赶到时，你手里还攥着半块糕点。没有人再说什么。"},
+  xunzang:   {name:"殉葬", type:"陨落", glyph:"陵", hint:"他死后才想起你",
+              bio:"他生前没记住你，死后倒要你陪着。你说好，声音很轻。"},
+  zhulian:   {name:"株连", type:"陨落", glyph:"族", hint:"族兄喊你的小名",
+              bio:"满门抄斩那日，你听见族兄在喊你的小名，隔着一整条长街。"},
+  fengdian:  {name:"疯癫", type:"陨落", glyph:"椅", hint:"空椅子",
+              bio:"你对着空椅子请安，宫女们不敢应。她们说，娘娘今天气色很好。"}
+};
+var ENDING_ORDER = ["muyi","taihou","chongguan","chuilian","nvdi","anxiang","muzi","yilao","heli","qingdeng","cisi","lenggong","baobi","xunzang","zhulian","fengdian"];
+
+/* ============ 事件表 ============ */
+/* eff: 数值增减 / flag: 附加标记 / r: 结果文案 / chk+ok+no: 判定分支 */
+var EVENTS_LEGACY = [
+  {id:"E01", title:"分例被克扣", years:[1,4], w:10,
+   text:"内务府送来的炭是湿的，一点就冒白烟。掌事姑姑说，今年都这样。",
+   opts:[
+     {t:"忍下，暗中记下她的名字", eff:{心机:3,人缘:-1}, flag:["记仇"], r:"你把她的名字记在妆奁底层，用簪子划的。"},
+     {t:"当场掀了炭盆", eff:{恩宠:2,人缘:-5}, flag:["跋扈"], r:"炭灰扬了一地。你痛快了，也把人都得罪了。"},
+     {t:"掏私房钱另买", eff:{健康:3,银两:-30}, r:"新炭烧得旺。暖是暖了，银子是自己出的。"}
+   ]},
+
+  {id:"E02", title:"初次承宠", years:[1,1], once:true, w:20,
+   text:"敬事房的簿子第一次翻到你的名字。宫人捧来香汤，一句话也不多说。",
+   opts:[
+     {t:"老老实实侍奉", eff:{恩宠:6}, r:"他问了你家乡的雪。你答得笨，他笑了。"},
+     {t:"装病推脱", eff:{恩宠:-4, 心机:4}, flag:["藏拙"], r:"你说身子不适。他嗯了一声，去了别处。你数着更漏到天亮。"},
+     {t:"借机讨个赏", eff:{恩宠:3, 银两:50, 人缘:-2}, r:"你开口要了一匣子南珠。他给了，眼里却淡了一层。"}
+   ]},
+
+  {id:"E03", title:"宫道冲撞", years:[1,4], w:10,
+   text:"拐角处你撞翻了贵妃的轿前香炉，一地的灰，跪了一地的人。",
+   opts:[
+     {t:"叩头认罪", eff:{恩宠:-2, 人缘:2}, r:"额头磕出了血。贵妃看了一眼，说算了。"},
+     {t:"反咬轿夫不长眼", eff:{心机:5, 人缘:-4}, r:"你把话说得滴水不漏。轿夫挨了板子，你落了个刻薄名声。"},
+     {t:"抬出家世名帖", eff:{恩宠:3}, cond:function(){return S.bg!=="merchant";}, r:"名帖递上去，贵妃的笑僵了一瞬。她终究没再说什么。"}
+   ]},
+
+  {id:"E04", title:"御前献艺", years:[1,3], once:true, w:14,
+   text:"年宴上，太后点名叫新人各展所长。满殿的目光落到你身上。",
+   opts:[
+     {t:"抚一曲琴", chk:{stat:"心机", dc:52},
+      ok:{eff:{恩宠:5}, r:"一曲终了，殿上静了三息。"},
+      no:{eff:{恩宠:-3, 人缘:-2}, r:"第三根弦断了。你听见有人低声笑。"}},
+     {t:"背诵一段经史", chk:{stat:"心机", dc:58},
+      ok:{eff:{恩宠:4, 心机:2}, r:"你把那段旧事讲得像自己亲历。太后点了点头。"},
+      no:{eff:{恩宠:-2, 心机:2}, r:"你背错了一句。没人纠正你，比纠正更难受。"}},
+     {t:"推说怯场", eff:{恩宠:-5, 人缘:1}, r:"你退到廊下，看别人一曲一曲地出风头。"}
+   ]},
+
+  {id:"E05", title:"同屋宫女告密", years:[1,5], w:9,
+   text:"你屋里的小丫鬟被掌事叫走了半个时辰，回来时不敢看你的眼睛。",
+   opts:[
+     {t:"先下手为强", eff:{心机:5, 人缘:-3}, flag:["心狠"], r:"你把她调去了浣衣局。她走的时候没哭，你也没送。"},
+     {t:"施以小恩", eff:{银两:-40, 人缘:4}, r:"你赏了她一对耳坠。当晚她跪在你床前，把话全说了。"},
+     {t:"装作什么都不知道", eff:{健康:-2, 心机:2}, r:"你照常吃饭睡觉。只是从那天起，你把值钱的东西都换了地方。"}
+   ]},
+
+  {id:"E06", title:"太医院请脉", years:[1,99], w:6,
+   text:"老太医搭上你的脉，眉头皱了一下，很快又松开。",
+   opts:[
+     {t:"追问到底", eff:{心机:3}, flag:["旧疾"], r:"他说是思虑过重。你知道他没说完。"},
+     {t:"塞银子封口", eff:{银两:-60, 健康:5}, r:"他收了，重新写了一张方子。药很苦，有用。"},
+     {t:"一句不问", eff:{健康:-3}, r:"你把袖子放下来。有些事不知道，反而睡得着。"}
+   ]},
+
+  {id:"E07", title:"冬至家宴的座次", years:[2,99], rankMin:2, once:true, w:10,
+   text:"内务府的座次图贴出来，你的名字被挪到了末席。旁边是刚失宠的旧人。",
+   opts:[
+     {t:"忍下这口气", eff:{心机:3, 人缘:2}, flag:["隐忍"], r:"你把指甲掐进掌心，笑着坐到了末席。"},
+     {t:"当场争席", chk:{stat:"心机", dc:55},
+      ok:{eff:{恩宠:4}, r:"你一句话把掌事姑姑噎住，满座侧目。"},
+      no:{eff:{恩宠:-3, 人缘:-4}, flag:["跋扈"], r:"你争赢了座次，输了三年的体面。"}},
+     {t:"换一席，坐到太后下首", eff:{银两:-30, 人缘:3, 恩宠:1}, r:"银子递出去，位置换了。太后多看了你一眼。"}
+   ]},
+
+  {id:"E08", title:"贵妃的赏赐", years:[2,99], rankMin:2, once:true, w:9,
+   text:"贵妃赏你一匣东珠，笑得像刀。她说，妹妹该多来坐坐。",
+   opts:[
+     {t:"收下谢恩", eff:{恩宠:3}, flag:["受制于人"], r:"珠子很圆。你数了三遍，一颗不少，也一颗不多。"},
+     {t:"原封退回", eff:{人缘:3, 恩宠:-2}, flag:["结怨贵妃"], r:"匣子送回去的第二天，你的分例就少了一半。"},
+     {t:"转手献给太后", eff:{心机:5, 人缘:-2}, r:"太后夸你懂事。贵妃听说后，把茶盏摔了。"}
+   ]},
+
+  {id:"E09", title:"麝香疑云", years:[2,99], rankMin:2, once:true, w:8,
+   text:"你房里搜出一包麝香，说是你害了皇嗣。人证物证都齐了。",
+   opts:[
+     {t:"当庭自辩", chk:{stat:"心机", dc:60},
+      ok:{eff:{心机:5, 恩宠:3}, r:"你把那包香从何而来、经谁的手，一条一条说清。殿上没人再开口。"},
+      no:{eff:{恩宠:-10, 人缘:-5}, r:"你越说越乱。最后是太后一句'算了'，把你从泥里捞出来。"}},
+     {t:"反咬举报的人", chk:{stat:"心机", dc:70},
+      ok:{eff:{心机:8}, flag:["心狠"], r:"你把她三年前的事翻了出来。她跪下时，你连眼皮都没抬。"},
+      no:{eff:{健康:-10, 恩宠:-8}, flag:["失宠"], r:"她咬死了你。你被拖下去的时候，满宫都在看。"}},
+     {t:"认下，只求饶命", eff:{恩宠:-6, 健康:-5}, r:"你认了。板子落在身上，你数着，一共三十。"}
+   ]},
+
+  {id:"E10", title:"家族求官", years:[3,99], once:true, w:9,
+   text:"家书送来，父亲想让你替族兄讨个差事。信末写：全家都指望你了。",
+   opts:[
+     {t:"应下", eff:{人缘:4, 恩宠:-4}, flag:["外戚"], r:"差事办成了。父亲回信夸你，你看了三遍，心里发凉。"},
+     {t:"回绝", eff:{人缘:-3, 心机:3}, r:"信退回去了。父亲三个月没再来信。"},
+     {t:"明拒暗许", eff:{心机:5, 银两:80}, flag:["两面"], r:"你既没担干系，也没断人情。银子照收，名声照留。"}
+   ]},
+
+  {id:"E11", title:"假孕风波", years:[3,99], rankMin:3, once:true, w:8,
+   text:"太医诊出喜脉。你比谁都清楚，那是假的。",
+   opts:[
+     {t:"硬撑到足月", chk:{stat:"气运", dc:65},
+      ok:{eff:{恩宠:10, 心机:4}, flag:["有子嗣"], r:"你竟真的抱来了一个孩子。宫里都说这是天意。"},
+      no:{eff:{健康:-25}, r:"第八个月，血止不住。你听见有人在门外说：果然。"}},
+     {t:"自己'小产'", eff:{恩宠:-4, 健康:-4}, r:"你摔了一跤。血是真的，泪也是真的。"},
+     {t:"如实坦白", eff:{恩宠:-10, 人缘:2}, flag:["诚实"], r:"你说你错了。他看了你很久，说：下去吧。"}
+   ]},
+
+  {id:"E12", title:"雪夜炭火", years:[1,4], w:8,
+   text:"炭盆熄了。隔壁的答应抱着被子来敲门，说她那屋漏风。",
+   opts:[
+     {t:"让出半张床", eff:{人缘:5, 健康:-2}, r:"两个人挤了一夜。天亮时她的手脚还是冰的，你没说。"},
+     {t:"闭门不理", eff:{健康:2, 人缘:-3}, r:"你听见她在门外站了很久，然后走了。你睡得不太好。"},
+     {t:"分她一盆炭", eff:{银两:-20, 人缘:3}, r:"她抱着炭盆回去，第二天送来一双绣鞋，针脚很密。"}
+   ]},
+
+  {id:"E13", title:"新人入宫", years:[3,99], w:8,
+   text:"一批十五岁的小姑娘跪在丹陛下，像当年的你。",
+   opts:[
+     {t:"结好其中一人", eff:{人缘:5}, flag:["盟友"], r:"你扶起那个最紧张的女孩。她的手在抖，你想起自己。"},
+     {t:"立威打压", eff:{恩宠:3, 人缘:-5}, r:"你罚她跪了两个时辰。往后没人敢在你面前抬头。"},
+     {t:"冷眼旁观", eff:{心机:2}, r:"你看了很久，转身走了。宫里的路，各人自己走。"}
+   ]},
+
+  {id:"E14", title:"御花园落水", years:[1,99], w:7,
+   text:"池边湿滑，有人在你背后轻轻推了一把。",
+   opts:[
+     {t:"大声呼救", eff:{健康:-6}, chk:{stat:"气运", dc:50},
+      ok:{eff:{心机:4}, r:"你被人捞上来，湿发贴在脸上。推你的那双手，退进了人群。"},
+      no:{eff:{恩宠:-3}, r:"你在水里扑腾了很久。岸上的人先看了一会儿。"}},
+     {t:"抓住对方的衣角", chk:{stat:"气运", dc:60},
+      ok:{eff:{心机:6}, r:"你们一起落水。她被你死死拽着，从此再不敢。"},
+      no:{eff:{健康:-10}, r:"你抓空了，磕在石阶上。血流进水里，很快就看不见了。"}},
+     {t:"自己爬上来，装作无事", eff:{健康:-4, 恩宠:2}, r:"你拧干裙角，笑着走回去。有人说你命大，有人说你可怕。"}
+   ]},
+
+  {id:"E15", title:"边关战报", years:[4,99], w:7,
+   text:"北境大败，皇帝连着三天没上朝。宫里连风都不敢大声。",
+   opts:[
+     {t:"送一盅亲手做的羹汤", eff:{恩宠:5}, r:"他喝了两口，说太咸。然后就着你的手，把剩下的都喝了。"},
+     {t:"举荐族中武将", eff:{人缘:3, 恩宠:-2}, flag:["外戚"], r:"兵部给了个位置。父亲的信又来了，这回写了满满三页。"},
+     {t:"一言不发", eff:{心机:3}, r:"你什么都没做。三天后他重新上朝，你已经想清了下一步。"}
+   ]},
+
+  {id:"E16", title:"巫蛊木偶", years:[5,99], once:true, w:7,
+   text:"你的床底挖出一个扎满针的布偶，上面写着皇帝的生辰。",
+   opts:[
+     {t:"喊冤，要求彻查", chk:{stat:"心机", dc:65},
+      ok:{eff:{心机:6, 恩宠:4}, r:"你指出针脚是男工的活计，与宫人无关。案子查到一半，停了。"},
+      no:{eff:{健康:-15}, flag:["巫蛊"], r:"你说不清。那根针，最后扎进了你自己的名字里。"}},
+     {t:"指出木偶针脚，反杀", chk:{stat:"心机", dc:55},
+      ok:{eff:{心机:8, 人缘:-4}, flag:["心狠"], r:"你当众拆开布偶，说这是尚衣局的手法。有人当场瘫软。"},
+      no:{eff:{恩宠:-8, 健康:-8}, r:"你猜错了方向。真凶站在人群里，看着你笑。"}},
+     {t:"认下，只求不牵连家族", eff:{健康:-20, 人缘:6}, flag:["忠烈"], r:"你把所有事都揽在自己身上。父亲的名字保住了，你的没有。"}
+   ]},
+
+  {id:"E17", title:"麟儿", years:[4,99], rankMin:3, once:true, w:9,
+   text:"太医跪下来说：恭喜娘娘，是喜脉。这一次，是真的。",
+   opts:[
+     {t:"小心保胎，什么都不争", eff:{健康:-5, 恩宠:8}, flag:["有子嗣"], r:"你半年没出过殿门。孩子落地那声啼哭，把整座宫都惊醒了。"},
+     {t:"借孕争位", eff:{恩宠:5, 心机:5, 人缘:-4}, flag:["有子嗣"], r:"你挺着肚子去给太后请安，一步一步走得很慢。册封的旨意三天后就下来了。"},
+     {t:"暗中防备，连安胎药都自己验", eff:{心机:6, 健康:-3}, flag:["有子嗣"], r:"药碗换了七个。孩子生下来那天，你把药渣全烧了。"}
+   ]},
+
+  {id:"E18", title:"太后赐婚", years:[5,99], once:true, w:7,
+   text:"太后要把娘家侄女塞给皇帝，叫你去劝。这是个烫手的活儿。",
+   opts:[
+     {t:"劝成", eff:{恩宠:3, 人缘:4}, flag:["太后党"], r:"事办得漂亮。太后赏了你一串伽南香，说以后常来。"},
+     {t:"阳奉阴违", chk:{stat:"心机", dc:60},
+      ok:{eff:{心机:6}, r:"你两头都答应了，两头都没办。半年后这事就不了了之。"},
+      no:{eff:{恩宠:-10, 人缘:-5}, r:"话传到了太后耳朵里。你跪了一个时辰，膝盖落下了病根。"}},
+     {t:"直言反对", eff:{人缘:-5, 恩宠:4}, flag:["直臣"], r:"你说后宫不该再进太后的人。太后摔了茶盏，皇帝却记住了你。"}
+   ]},
+
+  {id:"E19", title:"冷宫旧人", years:[6,99], once:true, w:7,
+   text:"冷宫里的旧妃托人递话，说她手里有你当年的把柄。",
+   opts:[
+     {t:"送钱封口", eff:{银两:-150}, r:"银子送进去了。她收了，再没提过这件事。"},
+     {t:"灭口", eff:{心机:8, 健康:-3}, flag:["心狠"], r:"三天后冷宫走水。你听说的时候，正在描眉。"},
+     {t:"去见她一面", eff:{心机:4, 人缘:3}, flag:["旧情"], r:"她瘦得只剩一把骨头。她说的不是把柄，是一个人的名字。"}
+   ]},
+
+  {id:"E20", title:"蝗灾赈济", years:[8,99], once:true, w:7,
+   text:"中原蝗起，赤地千里。朝会上皇帝问，诸妃谁能捐输。",
+   opts:[
+     {t:"倾囊相助", eff:{银两:-300, 人缘:8, 恩宠:4}, r:"你把嫁妆都折了现。宫外传开一句话：宫里还有个活菩萨。"},
+     {t:"象征性捐一点", eff:{银两:-80, 恩宠:2}, r:"数目不大，礼数到了。没人说什么，也没人记得。"},
+     {t:"不捐，提议开内库", eff:{心机:5, 人缘:5}, flag:["干政"], r:"你一句话把皇帝的私库推到台前。朝臣叫好，皇帝看了你很久。"}
+   ]},
+
+  {id:"E21", title:"科举舞弊", years:[8,99], rankMin:4, once:true, w:6,
+   text:"主考官是你父亲的门生，弹章已经递到御前。",
+   opts:[
+     {t:"弃车保帅", eff:{人缘:-4, 心机:5}, flag:["外戚案"], r:"你连夜送出一封信。第二天，那位门生自尽了，账却还没算完。"},
+     {t:"全力周旋", chk:{stat:"心机", dc:70},
+      ok:{eff:{银两:-200, 心机:5}, r:"你把这案子拖成了糊涂账。查了半年，查无实据。"},
+      no:{eff:{银两:-200, 恩宠:-8}, flag:["外戚案"], r:"银子花了，人也折了。父亲的名字，从族谱上被划掉了。"}},
+     {t:"主动请罪", eff:{恩宠:-3, 人缘:6}, r:"你跪在殿上说，是臣妾家门不严。皇帝扶你起来，说与你无关。"}
+   ]},
+
+  {id:"E22", title:"藩王入京", years:[10,99], once:true, w:6,
+   text:"三位藩王同时入京朝贺，兵甲未卸。宫门口的雪，被人踩成了泥。",
+   opts:[
+     {t:"设宴款待", eff:{银两:-250, 人缘:5}, r:"酒过三巡，你把三位王爷都敬了一遍。谁也没多喝。"},
+     {t:"密告皇帝", eff:{心机:6}, flag:["忠"], r:"你只说了四个字：兵甲未卸。皇帝握着你的手，握得很紧。"},
+     {t:"暗中结纳", eff:{心机:8, 气运:5}, flag:["宫外势力"], r:"你给了其中一位王爷一件旧物。他收下时，什么也没问。"}
+   ]},
+
+  {id:"E23", title:"立储之争", years:[12,99], once:true, w:7,
+   text:"朝堂分成两派，都来探你的口风。你端着一盏茶，谁也没让。",
+   opts:[
+     {t:"支持长子", eff:{人缘:5, 恩宠:2}, flag:["长子党"], r:"长子来谢你。他母亲在门外站着，看了你一眼。"},
+     {t:"支持幼子", eff:{心机:6}, flag:["幼子党"], r:"幼子才七岁，什么都不懂。你替他应下了整个天下。"},
+     {t:"谁都不表态", eff:{心机:4}, r:"你说这是国事。两人走的时候，脸色都不太好看。"}
+   ]},
+
+  {id:"E24", title:"祥瑞白鹿", years:[5,99], w:6,
+   text:"地方献上白鹿，说是天命所归。满朝都在等一句吉利话。",
+   opts:[
+     {t:"附和称贺", eff:{恩宠:3, 气运:3}, r:"你说这是圣德感天。皇帝很高兴，赏了献鹿的人。"},
+     {t:"当众质疑", eff:{心机:5, 恩宠:-3}, flag:["直臣"], r:"你说这鹿的角磨过。殿上死一般地安静。"},
+     {t:"借机为家族请封", eff:{银两:100, 恩宠:-2}, flag:["外戚"], r:"白鹿的事你只提了一句，剩下的时间都在说自家的事。"}
+   ]},
+
+  {id:"E25", title:"盐铁献金", years:[6,99], w:6,
+   text:"江南盐商托人送来十万两，只求一个'关照'。",
+   opts:[
+     {t:"收下", eff:{银两:400, 心机:-3}, flag:["受贿"], r:"银票压在妆奁底下。你睡了三个晚上，第一个晚上没睡着。"},
+     {t:"原数上缴", eff:{恩宠:5, 人缘:3}, r:"皇帝当着群臣的面夸你。那盐商后来倒了，没人再提这事。"},
+     {t:"退回，但记下名字", eff:{心机:4}, flag:["廉洁"], r:"你把银子退回去，只留了一张名帖。往后总有用得上的时候。"}
+   ]},
+
+  {id:"E26", title:"高僧预言", years:[8,99], once:true, w:5,
+   text:"云游僧指着你说：此女贵不可言，然血光随身。",
+   opts:[
+     {t:"重金供养", eff:{银两:-200, 气运:8}, r:"他走的时候留下一句：施主，慎用。"},
+     {t:"斥为妖言", eff:{人缘:-3, 气运:-5}, r:"你叫人把他赶出宫门。三年后你还记得他那双眼睛。"},
+     {t:"追问细节", eff:{心机:3, 气运:3}, flag:["天命"], r:"他只说了三个字：先破后立。你把它刻在了梳妆镜背后。"}
+   ]},
+
+  {id:"E27", title:"深夜密诏", years:[15,99], rankMin:5, once:true, w:6,
+   text:"一名内侍捧着未封口的诏书，跪在你面前不敢抬头。",
+   opts:[
+     {t:"接诏", eff:{心机:6, 健康:-5}, flag:["涉密"], r:"诏书上是别人的名字。你把它烧了，灰烬倒进花盆里。"},
+     {t:"焚诏，就当没见过", eff:{人缘:4, 恩宠:-4}, r:"你说今夜什么都没发生。内侍磕了三个头，退着出去了。"},
+     {t:"追查笔迹", chk:{stat:"心机", dc:75},
+      ok:{eff:{心机:8}, flag:["把柄"], r:"那笔迹你认得。你把纸角剪下来，缝进衣领。"},
+      no:{eff:{恩宠:-6, 健康:-6}, r:"你查得太深，被人先一步查到了你。"}}
+   ]},
+
+  /* —— 填充事件：事件池见底时兜底，保证每年都有事可做 —— */
+  {id:"F01", title:"长日无事", years:[1,99], w:3,
+   text:"这一年的宫墙很安静。除了更漏，没什么声音。",
+   opts:[
+     {t:"抄经，静心", eff:{心机:2, 健康:1}, r:"你抄完了一整卷。灯芯爆了两次，你都没抬头。"},
+     {t:"去御花园走走", eff:{人缘:2, 健康:-1}, r:"你遇见了两个也在闲逛的人。彼此点头，各走各的。"},
+     {t:"清点私房", eff:{银两:20, 心机:1}, r:"你把银子数了一遍，又埋回原来的地方。"}
+   ]},
+
+  {id:"F02", title:"宫里的小道消息", years:[1,99], w:3,
+   text:"宫女们在廊下咬耳朵，见你过来，立刻散开。",
+   opts:[
+     {t:"叫住一个问清楚", eff:{心机:3, 人缘:-1}, r:"她说了半句真话。剩下半句，你猜到了。"},
+     {t:"装作没看见", eff:{人缘:2}, r:"她们后来对你客气了些，因为你不像会告状的人。"},
+     {t:"赏点碎银换消息", eff:{银两:-20, 心机:2}, r:"银子递过去，话就全了。你听完，把手炉抱得更紧。"}
+   ]}
+];
+
+var EVENTS = (window.EVENTS && window.EVENTS.length) ? window.EVENTS : EVENTS_LEGACY;
+
+/* ============ 剧情链（强制事件） ============ */
+var FORCED = [
+  {id:"C_THRONE", title:"朝局崩裂", once:false, w:99,
+   cond:function(s){ return s.flags.indexOf("摄政")>=0 && s.stats.心机>=80 && s.stats.气运>=65 && s.non议<10 && s.year>=34; },
+   text:"边报一日三封，京营的将领换了防。{定国公}称病不出，兵符却一直握在他手里。太庙的灯连着灭了三夜。\n你的名字，已经被人写在黄绢上了。",
+   opts:[
+     {t:"受禅称帝", chk:{stat:"天命", flat:0.22}, failNon议:4,
+      ok:{eff:{}, flag:["女帝"], r:"阶下有老臣痛哭，也有新臣跪拜。你走上丹陛，没有回头。"},
+      no:{eff:{健康:-15, 恩宠:-10}, r:"禅位的鼓敲到一半，停了。三天后你被迁回旧殿，门从外面上锁。"}},
+     {t:"退居后宫，做个安稳太后", eff:{}, flag:["退位"], r:"你把黄绢烧了。火光照着你，你忽然觉得很累。"}
+   ]},
+
+  {id:"C_REGENT", title:"临朝议事", once:false, w:90,
+   cond:function(s){ return s.flags.indexOf("摄政")>=0 && s.non议<10; },
+   text:"珠帘之后，百官跪了一地。{首辅}站在最前面，手里捧着今日的折子，有几本是要你命的。",
+   opts:[
+     {t:"临朝，事事亲断", eff:{心机:3}, flag:["临朝"], r:"你一连批了十三本折子。散朝时，袖口都被汗浸透了。", extra:"non议"},
+     {t:"称病避嫌，只批紧要的", eff:{健康:2}, r:"你告了三天假。宫外的风声，果然小了些。", extra:"non议Down"},
+     {t:"召心腹入内廷密议", eff:{心机:2, 银两:-100}, r:"四个人在灯下坐了一夜。天亮时，名单上只剩两个名字。"}
+   ]},
+
+  {id:"C_CHUI", title:"垂帘", once:true, w:99,
+   cond:function(s){ return (s.rank>=8 || s.flags.indexOf("子为太子")>=0) && s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("有子嗣")>=0 && s.flags.indexOf("摄政")<0; },
+   text:"新帝年幼，坐在龙椅上还够不着地。百官在殿下等着，等一个能的、也敢的人。",
+   opts:[
+     {t:"临朝摄政", eff:{心机:5}, flag:["摄政"], r:"帘子落下来。你听见自己说：有事，奏。"},
+     {t:"还政于帝，安享尊荣", eff:{}, flag:["还政"], r:"你亲手把玉玺放回他手里。他抬头看你，眼里什么也没有。"}
+   ]},
+
+  {id:"C_CHILD", title:"喜脉", once:true, w:98,
+   cond:function(s){ return s.year>=5 && s.rank>=2 && s.stats.恩宠>=58 && s.stats.健康>=58 && s.flags.indexOf("有子嗣")<0 && s.flags.indexOf("绝嗣")<0; },
+   text:"太医的手指在你腕上停了很久，然后跪下去，声音放得很轻：「恭喜娘娘，是喜脉。」\n殿里的人都笑了。只有你自己知道，这一胎生下来，往后的路会宽一些，也会窄一些——从此你的命，不只你一条。",
+   opts:[
+     {t:"留下这个孩子", eff:{健康:-8, 恩宠:6}, flag:["有子嗣"], r:"你把手放在小腹上，点了头。从这一日起，你吃什么、走几步、几时睡，都有人记着。夜里你常常醒，醒了就摸摸肚子，确认还在。"},
+     {t:"不要，把这碗药喝了", eff:{健康:4, 恩宠:-5}, flag:["绝嗣"], r:"药很苦，你一口气喝完了。太医说会疼一阵，你没吭声。血下来的时候，你盯着帐顶，一直到天亮。"}
+   ]},
+
+  {id:"C_CROWN", title:"东宫", once:true, w:97,
+   cond:function(s){ return s.year>=10 && s.year<30 && s.rank>=3 && s.flags.indexOf("有子嗣")>=0 && s.flags.indexOf("皇帝驾崩")<0 && s.flags.indexOf("子为太子")<0 && s.flags.indexOf("子藏拙")<0; },
+   text:"立储的折子递了三回，都压在御案上。\n皇长子萧承垣已经十四岁，养在阿哥所，书读得慢，礼数却挑不出错。你的孩子还小，抱在乳母怀里，见了他也不认生。\n那日御前闲话，有人低低说了一句：「母以子贵。」殿里没人接话，可你听见了。",
+   opts:[
+     {t:"替孩子争一争", chk:{stat:"心机", dc:68},
+      ok:{eff:{恩宠:4, 心机:2}, flag:["子为太子"], r:"你没有在御前说一个字，只让孩子在年宴上背完了一整段《孝经》。三个月后，立储的旨意下来了，名字是你的孩子。"},
+      no:{eff:{心机:2, 健康:-4}, flag:["争储未成"], r:"你走得太急，话递到了不该递的人耳朵里。旨意没下来，孩子先病了一场。"}},
+     {t:"让孩子藏拙，不争", eff:{健康:3, 心机:2}, flag:["子藏拙"], r:"你教孩子在人前少说话，见人只行礼。他学得很快。你不知道这是护着他，还是误了他。"},
+     {t:"转而为皇长子铺路", eff:{人缘:6, 恩宠:-3}, flag:["结好储君"], r:"你在御前替皇长子说了两句好话。贵妃听说后，让人送来一匣子东珠，你退了回去。"}
+   ]},
+
+  {id:"C_GUOSANG", title:"国丧", once:true, w:99,
+   cond:function(s){ return s.year>=30 && s.flags.indexOf("皇帝驾崩")<0; },
+   text:"钟声从紫微宫一路传出来，撞在宫墙上，又撞回来，一下一下，敲了整整九遍。\n{太医}跪在殿外，头也不敢抬，说：圣躬，宾天了。{皇后}的哭声从坤宁宫那边传过来，隔了三重宫门，还是听得见。",
+   opts:[
+     {t:"守灵三月，寸步不离", eff:{健康:-8, 恩宠:5}, flag:["皇帝驾崩","新帝"], r:"你跪了九十天。膝盖坏了，往后再没跪过谁。"},
+     {t:"抢先稳住新帝与朝局", eff:{心机:6}, flag:["皇帝驾崩","新帝","从龙"], r:"你在灵前就换了称呼。有人骂你，也有人跟着你换了。"},
+     {t:"称病不出，静观其变", eff:{心机:3, 恩宠:-4}, flag:["皇帝驾崩","新帝"], r:"你关了殿门。等再打开的时候，宫里已经换了主子。"}
+   ]},
+
+  {id:"C_RETURN", title:"旧缘", once:true, w:99,
+   cond:function(s){ return s.flags.indexOf("宫外势力")>=0 && s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("已回宫")<0; },
+   text:"新帝遣人来观中进香。隔着三炷香的烟，他认出你了。",
+   opts:[
+     {t:"重回宫闱", eff:{恩宠:40, 心机:5}, flag:["已回宫"], r:"你换下道袍。轿子进宫时，你数着宫墙上的砖，一块也没变。"},
+     {t:"留在观中，不问了", eff:{}, flag:["青灯"], r:"你说，贫道已经忘了。他站了很久，走了。"}
+   ]},
+
+  {id:"C_WIDOW", title:"安置", once:true, w:99,
+   cond:function(s){ return s.flags.indexOf("皇帝驾崩")>=0 && s.flags.indexOf("有子嗣")<0 && s.rank>=2 && s.rank<8 && s.flags.indexOf("已安置")<0 && s.flags.indexOf("已回宫")<0 && !(s.stats.恩宠>=70 && s.rank>=5); },
+   text:"先帝的丧仪办完，宫里开始清点人。\n有子的太妃随子就藩，无子的按例迁居。内务府捧着册子站在你殿外，问：娘娘往后，是什么章程？",
+   opts:[
+     {t:"随众迁往云台观，青灯古佛", eff:{}, flag:["青灯"], r:"你收拾出两只箱子。出宫那日，没有人来送。观里的钟声，一日三响。"},
+     {t:"求新帝一道恩旨，放你出宫", eff:{气运:5}, flag:["和离"], r:"旨意下来得比想象中快。你走出宫门，回头看了一眼那道朱墙，没有再跪。"},
+     {t:"留在宫里，守着一间旧殿", eff:{健康:-3}, flag:["守陵"], r:"你留了下来。殿还是那间殿，只是再没有人来。"}
+   ]},
+
+  {id:"C_CLOUD", title:"云台观", once:true, w:99,
+   cond:function(s){ return s.rank>=3 && s.stats.恩宠<=33 && s.flags.indexOf("宫外势力")<0 && s.flags.indexOf("已回宫")<0; },
+   text:"恩宠淡了，旨意也淡了。一纸文书把你送去云台观，说是清修，其实是遣。来传旨的是{内侍}，他把文书递给你时，眼睛看着别处。",
+   opts:[
+     {t:"带发修行，暗中联络旧人", eff:{恩宠:-20, 心机:8}, flag:["宫外势力"], r:"你没有剃度。每月十五，都有一个卖香烛的人在观后门等你。"},
+     {t:"削发断念", eff:{}, flag:["青灯"], r:"头发落在地上，你听见剪刀合拢的声音，比什么都清楚。"},
+     {t:"求一道和离的旨意，出宫去", eff:{气运:5}, flag:["和离"], r:"旨意下来得比想象中快。你收拾出宫的行李时，才发现自己在这宫里攒下的东西，一个箱子就装完了。"}
+   ]}
+];
+
+FORCED.forEach(function(f){ f.special = true; });
+
+/* ============ 状态 ============ */
+var S = null;
+
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function rnd(n){ return Math.floor(Math.random()*n); }
+function pick(arr){ return arr[rnd(arr.length)]; }
+function has(f){ return S.flags.indexOf(f)>=0; }
+function addFlag(f){ if(!has(f)) S.flags.push(f); }
+
+/* ============ 世界 · 年号与人名 ============ */
+function cnNum(n){
+  var d = ["零","一","二","三","四","五","六","七","八","九"];
+  if(n < 10) return d[n];
+  if(n < 20) return "十" + (n%10 ? d[n%10] : "");
+  return d[Math.floor(n/10)] + "十" + (n%10 ? d[n%10] : "");
+}
+function eraLabel(){
+  var W = window.WORLD;
+  if(!W || !S) return "";
+  return W.era + cnNum(W.eraYear1 + S.year - 1) + "年";
+}
+function familyName(){
+  if(!S || !S.name) return "你家";
+  return S.name.charAt(0) + "家";
+}
+/* 把 {皇帝}{太后} 之类的占位符换成人名；不认识的原样保留 */
+function fillNames(t){
+  if(t == null) return "";
+  var W = window.WORLD || {}, o = {};
+  function put(key, obj){ if(obj) o[key] = obj.short || obj.name; }
+  /* 称谓规则：帝后妃在叙事里用位份称呼，对话里用“陛下/圣上”；
+     宫女、太医、内侍、低位妃嫔才用姓氏+名号，避免满篇全名 */
+  o["皇帝"] = "皇帝";
+  o["陛下"] = "陛下";
+  o["圣上"] = "圣上";
+  o["今上"] = "今上";
+  o["太后"] = "太后";
+  o["皇后"] = "皇后";
+  o["贵妃"] = "贵妃";
+  o["德妃"] = "德妃";
+  o["淑妃"] = "淑妃";
+  put("尚宫", W.shanggong);
+  put("太医", W.taiyi);
+  put("内侍", W.neishi);
+  put("首辅", W.shoufu);
+  put("定国公", W.guogong);
+  put("卫贵人", W.wei);
+  put("冯昭容", W.feng);
+  put("秦姑姑", W.oldAunt);
+  o["皇长子"] = "皇长子";
+  o["皇子"] = "皇长子";
+  o["家"] = familyName();
+  o["苏答应"] = "苏答应";
+  return String(t).replace(/\{([^{}]+)\}/g, function(m, k){
+    return o[k] != null ? o[k] : m;
+  });
+}
+
+
+function randName(){
+  var t;
+  do{ t = pick(SURNAME) + pick(GIVEN1) + pick(GIVEN2); }
+  while(BLACKLIST.indexOf(t)>=0);
+  return t;
+}
+
+function newState(name, bgId){
+  var bg = BACKGROUNDS.filter(function(b){return b.id===bgId;})[0];
+  return {
+    name:name, bg:bgId,
+    age:16, year:1, rank:0, yearsAtRank:0,
+    stats:{恩宠:bg.stats.恩宠, 心机:bg.stats.心机, 人缘:bg.stats.人缘, 健康:bg.stats.健康, 气运:bg.stats.气运},
+    money:bg.money,
+    flags:[], fired:[], queue:[], qi:0, recent:[],
+    coldYears:0, weakYears:0, chongYears:0, non议:0,
+    talentUsed:false, proIdx:0,
+    phase:"prologue", pending:null, log:[]
+  };
+}
+
+/* ============ 存档 ============ */
+function save(){
+  try{
+    var copy = JSON.parse(JSON.stringify(S));
+    copy.queue = []; copy.qi = 0; copy.pending = null;
+    copy.phase = "event";
+    localStorage.setItem(LS_SAVE, JSON.stringify(copy));
+  }catch(e){}
+}
+function loadSave(){
+  try{
+    var raw = localStorage.getItem(LS_SAVE);
+    if(!raw) return null;
+    var o = JSON.parse(raw);
+    if(!o || !o.name) return null;
+    if(o.proIdx == null) o.proIdx = 0;
+    if(!o.stats || !o.flags) return null;
+    return o;
+  }catch(e){ return null; }
+}
+function clearSave(){ try{ localStorage.removeItem(LS_SAVE); }catch(e){} }
+function gallery(){
+  try{ return JSON.parse(localStorage.getItem(LS_GAL)||"[]"); }catch(e){ return []; }
+}
+function unlock(id){
+  var g = gallery();
+  if(g.indexOf(id)<0){ g.push(id); try{ localStorage.setItem(LS_GAL, JSON.stringify(g)); }catch(e){} }
+}
+
+/* ============ 判定 ============ */
+function rollCheck(statName, dc, flat){
+  if(flat != null){
+    var r0 = Math.random();
+    return {pass: r0 < flat, total: Math.round(flat*100), dc: Math.round(flat*100), stat: statName, flat: true};
+  }
+  var base, bonus = 0;
+  if(statName === "天命"){
+    base = Math.round(S.stats.心机 + S.stats.气运*0.5);
+  }else{
+    base = S.stats[statName] || 0;
+    if(S.bg === "scholar") bonus += 12;
+    base += Math.round(S.stats.气运*0.2);
+  }
+  var roll = rnd(21);
+  var total = Math.round(base + bonus + roll);
+  return {pass: total>=dc, total:total, dc:dc, stat:statName};
+}
+
+function applyEffects(eff){
+  if(!eff) return {shielded:false, lines:[]};
+  var keys = Object.keys(eff);
+  var neg = 0;
+  keys.forEach(function(k){ if(k!=="银两" && eff[k]<0) neg += -eff[k]; });
+
+  var shielded = false;
+  if(S.bg==="merchant" && !S.talentUsed && neg>=6 && S.money>=120){
+    S.money -= 120; S.talentUsed = true; shielded = true;
+  }
+
+  var lines = [];
+  keys.forEach(function(k){
+    var v = eff[k];
+    if(shielded && k!=="银两" && v<0) v = Math.round(v/2);
+    if(k==="银两"){ S.money = Math.max(0, S.money+v); return; }
+    if(k==="健康" && v<0 && S.bg==="general") v = Math.round(v*0.7);
+    var before = S.stats[k];
+    var nv = before + v;
+    if(v>0 && before>=80) nv = before + Math.max(1, Math.ceil(v/2));
+    S.stats[k] = clamp(nv, 0, 100);
+    var d = S.stats[k] - before;
+    if(d!==0) lines.push({k:k, v:d});
+  });
+  return {shielded:shielded, lines:lines};
+}
+
+/* ============ 晋位 ============ */
+/* 晋位失败的“说辞”：不说数字，只说缘由 */
+var PROMO_REASON = {
+  恩宠:[
+    "圣意淡了。这个月敬事房的簿子翻过三回，一回也没有落在你这里。你知道，不是你做错了什么，只是他已经很久没有想起你。",
+    "你递上去的东西，都像沉进了水里。宫里的人最会看风向，风不朝你吹，连门槛都懒得替你擦。"
+  ],
+  心机:[
+    "你还是太直。这宫里活得久的人，话都只说半句，你却总想把它说完。",
+    "有些局你看得太明白，偏偏不懂得装作不明白。上首的人看在眼里，摇了摇头。"
+  ],
+  人缘:[
+    "你身边的人，肯替你说话的太少。册封这样的事，从来不是一个人点头就能成的。",
+    "宫人见了你，头低得比别人深半寸——那不是敬，是怕。怕你的人，不会替你说话。"
+  ],
+  健康:[
+    "太医委婉地说，娘娘这身子，经不起册礼那一日折腾。",
+    "你夜里咳了半宿，第二日请安时，脸白得像纸。这样的气色，是撑不起那身册服的。"
+  ]
+};
+
+var PROMO_DELAY = [
+  "你在{R}的位置上只坐了{Y}年。前朝的旧例，没有三年五载的资历，是不议晋的。",
+  "礼部的册子压在那里，说{R}的位子刚坐热，急不得。你听着，把茶盏放下了。",
+  "殿外的人来回踱了三趟，终究没进来。资历这道坎，比什么都要紧。"
+];
+
+var PROMO_ROLL_FAIL = [
+  "名分、资历，一样不缺。可旨意到最后一步被压了下来——有人在你看不见的地方，先递了话。",
+  "册礼的日子都定了，最后又改了期。宫里传说是天象不好，你知道不是。",
+  "该做的你都做了。可有些位子，不是够得着就能坐的。"
+];
+
+/* 每一次晋位，都是一段不一样的光景 */
+var ASCEND = [
+  "旨意是午后到的。你从官女子成了答应，内务府拨了西边一间带窗的屋子，窗纸是新糊的，透进来的光比从前亮。你站在屋子中间，忽然不知道该把手放在哪里。",
+  "你成了常在。册封那日要穿绣云纹的衣裳，尚衣局量了三遍尺寸。你站在阶下听宣，日头很足，影子落在青砖上，比从前长出半尺。",
+  "贵人。宫里人改口改得很快，前一日还叫「小主」，后一日就成了「娘娘」。只有你自己知道，不过是从东厢搬到西厢，多了一架屏风，少了一个可以随便说话的人。",
+  "嫔。你终于有了自己的印，虽然只是小小一方。按例可以领两份分例、四个宫女。你在印上呵了口气，按在纸上，看了很久。",
+  "妃。册礼那天，钟响了三下。你从丹陛下走上去，两旁的人跪下去，膝盖碰地的声音一层一层传过来。你走得很稳，只有袖中的手在抖。",
+  "贵妃。你搬进了长秋殿东侧，殿里有一株老梅，是前朝留下来的。{尚宫}说，这殿里住过的每一位主子，最后都成了六宫里说话最算数的人。",
+  "皇贵妃。位同副后，只差一个名分。你把册文摊在灯下，一个字一个字地看，看到最后，忽然笑了一下——原来走到这里，也就这样。",
+  "皇后。册礼那日，你走过九重丹陛。钟鼓齐鸣，百官山呼。你在最高处站定，回头看了一眼来路，那是很长很长的一段台阶。"
+];
+
+function tryPromote(){
+  var i = S.rank;
+  if(i >= RANKS.length-1) return {ok:false, msg:"你已是中宫之主。再往上的位置，宫墙外才有。"};
+  var p = PROMO[i];
+
+  if(S.yearsAtRank < p.min){
+    var dm = pick(PROMO_DELAY).replace("{R}", RANKS[i]).replace("{Y}", S.yearsAtRank);
+    return {ok:false, msg:dm};
+  }
+
+  var missing = null, gap = 0;
+  Object.keys(p.need).forEach(function(k){
+    var d = p.need[k] - S.stats[k];
+    if(d > 0 && d > gap){ gap = d; missing = k; }
+  });
+  if(missing) return {ok:false, msg:pick(PROMO_REASON[missing] || PROMO_DELAY)};
+
+  var rate = 0.55 + S.stats.气运*0.0035;
+  if(Math.random() < rate){
+    S.rank = i+1; S.yearsAtRank = 0;
+    return {ok:true, msg:ASCEND[i]};
+  }
+  return {ok:false, msg:pick(PROMO_ROLL_FAIL)};
+}
+
+/* ============ 事件挑选 ============ */
+function available(e){
+  if(e.once && S.fired.indexOf(e.id)>=0) return false;
+  if(e.years){
+    if(S.year < e.years[0]) return false;
+    /* 位份低的人不受年份上限限制：否则低位会陷入“无事件可抽”的死循环 */
+    if(S.rank >= 3 && S.year > e.years[1]) return false;
+  }
+  if(e.rankMin!=null && S.rank < e.rankMin) return false;
+  if(e.rankMax!=null && S.rank > e.rankMax) return false;
+  if(e.cond && !e.cond(S)) return false;
+  return true;
+}
+
+function pickEvents(){
+  var n = 3;
+  var out = [];
+
+  for(var i=0;i<FORCED.length;i++){
+    var f = FORCED[i];
+    if(f.cond(S)){ out.push(f); if(f.once) S.fired.push(f.id); break; }
+  }
+
+  function strict(e){
+    if(e.filler) return false;
+    if(e.once && S.fired.indexOf(e.id)>=0) return false;
+    if(e.years){
+      if(S.year < e.years[0]) return false;
+      if(S.year > e.years[1]){
+        if(e.timeline) return false;
+        if(S.rank >= 3) return false;
+      }
+    }
+    if(e.rankMin!=null && S.rank < e.rankMin) return false;
+    if(e.rankMax!=null && S.rank > e.rankMax) return false;
+    return !(e.cond && !e.cond(S));
+  }
+  /* 宽松：只放宽年份，位份上下限仍要守住，免得低品级事件落到高位份头上 */
+  function loose(e){
+    if(e.filler) return false;
+    if(e.once && S.fired.indexOf(e.id)>=0) return false;
+    if(e.timeline && e.years && S.year > e.years[1]) return false;
+    if(e.rankMin!=null && S.rank < e.rankMin) return false;
+    if(e.rankMax!=null && S.rank > e.rankMax) return false;
+    return !(e.cond && !e.cond(S));
+  }
+  /* 日常填充：只在正经事件凑不满三件时才用，不挤占剧情 */
+  function fillerOk(e){
+    if(!e.filler) return false;
+    if(e.rankMin!=null && S.rank < e.rankMin) return false;
+    if(e.rankMax!=null && S.rank > e.rankMax) return false;
+    return !(e.cond && !e.cond(S));
+  }
+
+  var pool = EVENTS.filter(strict);
+  if(pool.length < n){
+    EVENTS.forEach(function(e){ if(loose(e) && pool.indexOf(e)<0) pool.push(e); });
+  }
+  /* 最后一层：若仍不足，复用“很久没出现过”的事件，避免整年无事可做 */
+  if(pool.length < n){
+    var recent = S.recent || [];
+    EVENTS.forEach(function(e){
+      if(e.filler) return;
+      if(pool.indexOf(e) >= 0) return;
+      if(e.timeline && e.years && S.year > e.years[1]) return;
+      if(e.cond && !e.cond(S)) return;
+      if(e.rankMin!=null && S.rank < e.rankMin) return;
+      if(e.rankMax!=null && S.rank > e.rankMax) return;
+      if(recent.indexOf(e.id) >= 0) return;
+      pool.push(e);
+    });
+  }
+  /* 仍不足，才动用日常填充 */
+  if(pool.length < n){
+    EVENTS.forEach(function(e){
+      if(fillerOk(e) && pool.indexOf(e)<0) pool.push(e);
+    });
+  }
+
+  while(out.length < n && pool.length){
+    var total = 0, j;
+    for(j=0;j<pool.length;j++) total += (pool[j].w||10);
+    var r = Math.random()*total, idx = 0;
+    for(j=0;j<pool.length;j++){ r -= (pool[j].w||10); if(r<=0){ idx=j; break; } }
+    var ev = pool.splice(idx,1)[0];
+    out.push(ev);
+    if(ev.once) S.fired.push(ev.id);
+    S.recent = (S.recent || []).concat([ev.id]).slice(-12);
+  }
+  return out;
+}
+
+/* ============ 结局判定 ============ */
+function autoEnding(){
+  var st = S.stats;
+  if(st.健康 <= 0) return "baobi";
+  if(has("摄政") && S.age>=58) return "chuilian";
+  if(st.心机 <= 0) return "fengdian";
+  if(S.weakYears >= 4) return "fengdian";
+  if(has("巫蛊")) return "cisi";
+  if(has("清君侧")) return "cisi";
+  /* 低阶失宠先入冷宫；高阶失宠才可能被赐死 */
+  if(S.coldYears >= 2) return "lenggong";
+  if(has("外戚案") && (st.心机<60 || st.恩宠<40)) return "zhulian";
+  if(st.恩宠<=5 && st.心机>=85 && S.rank>=5) return "cisi";
+  if(has("皇帝驾崩") && S.rank<2) return "xunzang";
+  return null;
+}
+
+function deathEnding(){
+  var st = S.stats;
+  /* 位份先定：只要做到皇后，就是“正位中宫”，不再另算太后 */
+  if(S.rank>=8) return "muyi";
+  /* 没到皇后的，孩子登基才是“皇太后” */
+  if(has("子为太子")) return "taihou";
+  if(has("有子嗣")){
+    return S.rank>=6 ? "anxiang" : "muzi";
+  }
+  if(st.恩宠>=70 && S.rank>=5) return "chongguan";
+  if(S.rank>=3) return "yilao";
+  return "xunzang";
+}
+
+function softList(){
+  var st = S.stats, out = [];
+  if(S.rank>=8 && S.yearsAtRank>=3) out.push("muyi");
+  if(st.恩宠>=95 && S.chongYears>=3 && S.rank>=6 && S.rank<8) out.push("chongguan");
+  if(S.rank>=5 && st.恩宠>=60 && st.健康>=60) out.push("anxiang");
+  if(has("有子嗣") && S.rank>=4 && st.恩宠>=50) out.push("muzi");
+  if(S.age>=50 && S.rank>=4) out.push("yilao");
+  if(st.恩宠<=20 && st.心机>=50 && has("旧情")) out.push("heli");
+  if(st.健康<=30 && st.心机>=40) out.push("qingdeng");
+  return out;
+}
+
+/* ============ 流程 ============ */
+function startYear(){
+  S.phase = "event";
+  S.qi = 0;
+  S.queue = pickEvents();
+  if(!S.queue.length){
+    S.queue = [{
+      id:"QUIET", title:"宫中无大事", once:true,
+      text:"这一年过得很平。宫墙上的枯藤绿了又黄，你按时请安、按时用药、按时睡下。\n没有人来害你，也没有人来见你。日子像水一样从指缝里过去。",
+      opts:[{t:"这样也好", eff:{恩宠:1,心机:1,健康:1}, r:"你把窗子开了半天。风是凉的，但没有恶意。日子久了，他偶尔也会想起你。"}]
+    }];
+  }
+  S.talentUsed = false;
+  save();
+  render();
+}
+
+function chooseOption(oi){
+  var ev = S.queue[S.qi];
+  var op = ev.opts[oi];
+  var res = {title:"", text:"", check:null, eff:null, shielded:false, sys:[]};
+
+  if(op.chk){
+    var r = rollCheck(op.chk.stat, op.chk.dc, op.chk.flat);
+    res.check = r;
+    if(r.flat){
+      res.sys.push((r.pass ? "<b>天命所归</b>　这一掷，落在你这边。" : "<b>天命未至</b>　这一掷，没有落在你这边。"));
+    }else{
+      res.sys.push((r.pass ? "<b>判定 · 成</b>" : "<b>判定 · 败</b>") +
+                   "　" + r.stat + " " + r.total + "，需 " + r.dc + "。");
+    }
+    var branch = r.pass ? op.ok : op.no;
+    res.eff = applyEffects(branch.eff);
+    if(branch.flag) branch.flag.forEach(addFlag);
+    res.text += branch.r;
+    if(!r.pass && op.failNon议){
+      S.non议 += op.failNon议;
+      res.sys.push("<span class='down'>朝野非议 +" + op.failNon议 + "</span>");
+    }
+  }else{
+    res.eff = applyEffects(op.eff);
+    if(op.flag) op.flag.forEach(addFlag);
+    res.text += op.r;
+    if(op.extra === "non议"){ S.non议 += 2; res.text += "\n（朝野非议 +2）"; }
+    if(op.extra === "non议Down"){ S.non议 = Math.max(0, S.non议-2); res.text += "\n（朝野非议 -2）"; }
+  }
+
+  if(res.eff.shielded) res.sys.push("<b>银钱通神</b>　你破财免灾，花了一百二十两，把这事压下去一半。");
+
+  S.pending = res;
+  S.phase = "result";
+  render();
+}
+
+function afterOption(){
+  var res = S.pending;
+  if(res && has("女帝")){ showEnding("nvdi"); return; }
+  if(res && has("退位")){ showEnding("chuilian"); return; }
+  if(res && has("青灯")){ showEnding("qingdeng"); return; }
+  if(res && has("和离")){ showEnding("heli"); return; }
+  if(res && has("守陵")){ showEnding("yilao"); return; }
+  if(res && has("还政")){ showEnding(S.rank>=8 ? "muyi" : (has("子为太子") ? "taihou" : "muyi")); return; }
+
+  /* 皇帝驾崩：没到中宫的，位份就此停住；到了中宫却没子嗣的，也只能止步。
+     若孩子已是太子、又在灵前稳住了朝局，则可继续走“垂帘”一线；
+     无子的贵人以上，则还有“安置”一节——青灯、出宫，或守着旧殿。 */
+  if(res && !S.deathResolved && has("皇帝驾崩")){
+    S.deathResolved = true;
+    var canRegent = has("子为太子") && has("从龙");
+    var canWidow = !has("有子嗣") && S.rank>=2 && S.rank<8 && !has("已回宫") && !(S.stats.恩宠>=70 && S.rank>=5);
+    if(!canRegent && !canWidow && (S.rank < 8 || !has("有子嗣"))){ showEnding(deathEnding()); return; }
+  }
+
+  var auto = autoEnding();
+  if(auto){ showEnding(auto); return; }
+
+  S.pending = null;
+  S.qi++;
+  if(S.qi >= S.queue.length){ settle(); }
+  else { S.phase = "event"; render(); }
+}
+
+function settle(){
+  var log = [];
+  S.age++;
+  S.yearsAtRank++;
+
+  if(S.age>=30 && S.age<45){
+    S.stats.恩宠 = clamp(S.stats.恩宠-1,0,100);
+    log.push("镜子里多了一道细纹。他昨夜没来，你也已经不太等了。");
+  }
+  if(S.age>=38 && S.age<45){
+    S.stats.健康 = clamp(S.stats.健康-1,0,100);
+    log.push("入秋后总是咳。太医说是旧年落下的病根，只能养着。");
+  }
+  if(S.age>=45){
+    S.stats.恩宠 = clamp(S.stats.恩宠-2,0,100);
+    S.stats.健康 = clamp(S.stats.健康-2,0,100);
+    log.push("你开始怕冷。宫里的新人对你行礼时，眼神里带着打量。岁月不饶人。");
+  }
+
+  if(S.stats.恩宠<=5) S.coldYears++; else S.coldYears = 0;
+  if(S.stats.健康<15) S.weakYears++; else S.weakYears = 0;
+  if(S.stats.恩宠>=95) S.chongYears++; else S.chongYears = 0;
+
+  var pr = tryPromote();
+  S.promo = pr;
+
+  if(S.non议 >= 10){ addFlag("清君侧"); }
+
+  S.log = log;
+  var auto = autoEnding();
+  if(auto){ showEnding(auto); return; }
+
+  S.phase = "settle";
+  save();
+  render();
+}
+
+function nextYear(){
+  S.year++;
+  startYear();
+}
+
+/* ============ 序章流程 ============ */
+function startPrologue(){
+  S.proIdx = 0;
+  S.pending = null;
+  S.phase = "prologue";
+  clearSave();
+  render();
+}
+
+function choosePrologue(oi){
+  var ev = window.PROLOGUE[S.proIdx];
+  var op = ev.opts[oi];
+  var res = {title:"", text:"", check:null, eff:null, shielded:false, sys:[]};
+  res.eff = applyEffects(op.eff);
+  if(op.flag) op.flag.forEach(addFlag);
+  res.text = op.r;
+  S.pending = res;
+  S.phase = "proResult";
+  render();
+}
+
+function proNext(){
+  S.pending = null;
+  S.proIdx++;
+  if(!window.PROLOGUE || S.proIdx >= window.PROLOGUE.length){
+    startYear();
+    return;
+  }
+  S.phase = "prologue";
+  render();
+}
+
+function showEnding(id){
+  unlock(id);
+  clearSave();
+  S.ending = id;
+  S.phase = "ending";
+  render();
+}
+
+function restart(){
+  clearSave();
+  S = null;
+  render();
+}
+
+/* ============ 渲染 ============ */
+var app = document.getElementById("app");
+
+function statLine(){
+  var inPro = (S.phase === "prologue" || S.phase === "proResult");
+  return '<div class="bar">' +
+    '<span>' + eraLabel() + '</span>' +
+    (inPro ? '<span>入宫之初</span>' : '<span>第 <b>' + S.year + '</b> 年</span>') +
+    '<span>年 <b>' + S.age + '</b> 岁</span>' +
+    '<span class="rank">' + RANKS[S.rank] + '</span>' +
+    STATS.map(function(k){ return '<span>' + k + ' <b>' + Math.round(S.stats[k]) + '</b></span>'; }).join("") +
+    '<span>银两 <b>' + S.money + '</b></span>' +
+    (S.non议>0 ? '<span>非议 <b>' + S.non议 + '</b></span>' : '') +
+    '</div>';
+}
+
+function deltaHtml(lines){
+  if(!lines || !lines.length) return "";
+  return lines.map(function(l){
+    var cls = l.v>0 ? "up" : "down";
+    var sign = l.v>0 ? "+" : "";
+    return '<span class="' + cls + '">' + l.k + ' ' + sign + l.v + '</span>';
+  }).join("　");
+}
+
+function render(){
+  if(!S){ renderStart(); return; }
+  if(S.phase === "ending"){ renderEnding(); return; }
+  if(S.phase === "prologue" || S.phase === "proResult"){ renderPrologue(); return; }
+
+  var h = "";
+  h += '<h1>深 宫</h1>';
+  h += '<div class="sub">' + S.name + ' · ' + (BACKGROUNDS.filter(function(b){return b.id===S.bg;})[0].name) + '</div>';
+  h += '<div class="hr"></div>';
+  h += statLine();
+
+  if(S.phase === "event"){
+    var ev = S.queue[S.qi];
+    h += '<div class="event">';
+    h += '<div class="t">' + (ev.special ? '<span class="tag">特殊事件</span>' : '') + fillNames(ev.title) + '</div>';
+    h += '<div class="txt">' + fillNames(ev.text).replace(/\n/g,"<br>") + '</div>';
+    h += '</div>';
+    h += '<div class="note">本年 ' + (S.qi+1) + ' / ' + S.queue.length + ' 件事</div>';
+    h += '<div style="height:10px"></div>';
+    ev.opts.forEach(function(op, i){
+      if(op.cond && !op.cond()) return;
+      h += '<button class="opt" data-act="choose" data-i="' + i + '">' + fillNames(op.t) + '</button>';
+    });
+  }
+
+  if(S.phase === "result"){
+    var res = S.pending;
+    h += '<div class="result">' + fillNames(res.text).replace(/\n/g,"<br>") + '</div>';
+    var sysLines = (res.sys || []).slice();
+    var dHtml = deltaHtml(res.eff.lines);
+    if(dHtml) sysLines.push(dHtml);
+    if(sysLines.length){
+      h += '<div class="sys">' + sysLines.map(function(t){ return '<div>' + t + '</div>'; }).join("") + '</div>';
+    }
+    h += '<div style="height:14px"></div>';
+    h += '<button class="primary" data-act="next">继续</button>';
+  }
+
+  if(S.phase === "settle"){
+    h += '<h2>' + S.year + ' 年 · 岁末</h2>';
+    S.log.forEach(function(t){ h += '<div class="log">' + t + '</div>'; });
+    if(S.promo){
+      h += '<div class="promo ' + (S.promo.ok ? "ok" : "fail") + '">';
+      h += '<div class="pt">' + (S.promo.ok ? "晋　位" : "未　晋") + '</div>';
+      h += '<div class="pb">' + fillNames(S.promo.msg) + '</div>';
+      h += '</div>';
+    }
+    if(S.year===1) h += '<div class="log">（第一年过去，你在这个宫里，算是站稳了脚。）</div>';
+
+    h += '<div style="height:14px"></div>';
+    h += '<button data-act="nextYear">过完这一年，继续</button>';
+  }
+
+  h += '<div class="foot"><a href="#" data-act="gallery">结局图鉴（' + gallery().length + ' / 16）</a></div>';
+  app.innerHTML = h;
+}
+
+function renderPrologue(){
+  var list = window.PROLOGUE || [];
+  var scene = list[S.proIdx];
+  var W = window.WORLD || {};
+
+  var h = '<h1>深 宫</h1>';
+  h += '<div class="sub">' + (W.dynasty||"") + ' · ' + eraLabel() + ' · ' + S.name + '</div>';
+  h += '<div class="hr"></div>';
+  h += statLine();
+
+  if(!scene){ startYear(); return; }
+
+  h += '<div class="prog">序 · ' + (S.proIdx+1) + ' / ' + list.length + '</div>';
+
+  if(S.phase === "prologue"){
+    h += '<div class="event">';
+    h += '<div class="t">' + fillNames(scene.title) + (scene.place ? '<span class="place">' + scene.place + '</span>' : '') + '</div>';
+    h += '<div class="txt">' + fillNames(scene.text).replace(/\n/g,"<br>") + '</div>';
+    h += '</div>';
+    h += '<div style="height:10px"></div>';
+    scene.opts.forEach(function(op, i){
+      h += '<button class="opt" data-act="proChoose" data-i="' + i + '">' + fillNames(op.t) + '</button>';
+    });
+  }else{
+    var res = S.pending;
+    h += '<div class="result">' + fillNames(res.text).replace(/\n/g,"<br>") + '</div>';
+    var sysLines = (res.sys || []).slice();
+    var dHtml = deltaHtml(res.eff.lines);
+    if(dHtml) sysLines.push(dHtml);
+    if(sysLines.length){
+      h += '<div class="sys">' + sysLines.map(function(t){ return '<div>' + t + '</div>'; }).join("") + '</div>';
+    }
+    h += '<div style="height:14px"></div>';
+    h += '<button class="primary" data-act="proNext">' + (S.proIdx >= list.length-1 ? "入宫第一年" : "继续") + '</button>';
+  }
+
+  h += '<div class="foot"><a href="#" data-act="gallery">结局图鉴（' + gallery().length + ' / 16）</a></div>';
+  app.innerHTML = h;
+}
+
+function renderStart(){
+  var sv = loadSave();
+  var W = window.WORLD || {};
+  var h = '<h1>深 宫</h1>';
+  h += '<div class="sub">大宸 · 昭宁年间 · 一年一局 · 十六岁入宫</div>';
+  h += '<div class="hr"></div>';
+
+  if(W.dynasty){
+    h += '<div class="worldbox">';
+    h += '<div class="wl">' + W.dynasty + ' · ' + W.era + '十七年 · ' + (W.capital||"") + ' ' + (W.palace||"") + '</div>';
+    (window.WORLD_CAST || []).forEach(function(c){
+      h += '<div class="wrow"><b>' + c.r + '　' + c.n + '</b>　<span>' + c.d + '</span></div>';
+    });
+    h += '<div class="wrow" style="margin-top:8px;font-size:13px;color:var(--ink-soft)">后宫位份：皇后 · 皇贵妃 · 贵妃 · 妃 · 嫔 · 贵人 · 常在 · 答应 · 官女子</div>';
+    h += '<div class="wrow" style="font-size:13px;color:var(--ink-soft)">昭宁十七年春，你十六岁，以官女子的身份入宫。</div>';
+    h += '</div>';
+  }
+
+  if(sv){
+    h += '<p>有一局没走完：' + sv.name + ' · 第 ' + sv.year + ' 年 · ' + RANKS[sv.rank] + '</p>';
+    h += '<button class="primary" data-act="resume">接着上局</button>';
+    h += '<button data-act="fresh">重新开始</button>';
+    h += '<div class="hr"></div>';
+  }
+
+  h += '<p>你的名字：<input type="text" id="nameInput" value="' + randName() + '" maxlength="6"> ';
+  h += '<button data-act="randName" style="margin-bottom:0">换一个</button></p>';
+  h += '<p class="note">名字只存在你自己的浏览器里。</p>';
+
+  h += '<h2>出身</h2>';
+  BACKGROUNDS.forEach(function(b){
+    h += '<div class="bgcard" data-act="bg" data-id="' + b.id + '">';
+    h += '<div class="n">' + b.name + '</div>';
+    h += '<div class="d">' + b.desc + '</div>';
+    h += '<div class="s">' + STATS.map(function(k){ return k + " " + b.stats[k]; }).join("　") + '　银两 ' + b.money + '</div>';
+    h += '<div class="s">天赋 · ' + b.talent + '：' + b.talentDesc + '</div>';
+    h += '</div>';
+  });
+
+  h += '<div style="height:6px"></div>';
+  h += '<button class="primary" data-act="start">入宫</button>';
+  h += '<div class="foot"><a href="#" data-act="gallery">结局图鉴（' + gallery().length + ' / 16）</a></div>';
+  app.innerHTML = h;
+
+  window.__selBg = window.__selBg || "scholar";
+  markBg(window.__selBg);
+}
+
+function markBg(id){
+  var cards = app.querySelectorAll(".bgcard");
+  for(var i=0;i<cards.length;i++){
+    cards[i].classList.toggle("sel", cards[i].getAttribute("data-id")===id);
+  }
+}
+
+function renderGallery(){
+  var g = gallery();
+  var h = '<h1>结局图鉴</h1>';
+  h += '<div class="sub">已解锁 ' + g.length + ' / 16' + (g.length===16 ? " · 全数收齐" : "") + '</div>';
+  h += '<div class="hr"></div>';
+  h += '<div class="gal">';
+  ENDING_ORDER.forEach(function(id){
+    var e = ENDINGS[id], on = g.indexOf(id)>=0;
+    h += '<div class="cell' + (on?" on":"") + '">';
+    h += '<div class="g">' + (on ? e.glyph : "?") + '</div>';
+    h += '<div class="nm">' + (on ? e.name : "——") + '</div>';
+    h += '<div class="ht">' + (on ? e.type : e.hint) + '</div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  h += '<div style="height:18px"></div>';
+  h += '<button data-act="back">回去</button>';
+  app.innerHTML = h;
+}
+
+function renderEnding(){
+  var e = ENDINGS[S.ending];
+  var h = '<h1>深 宫</h1>';
+  h += '<div class="sub">' + S.name + ' · 终</div>';
+  h += '<div class="hr"></div>';
+  h += '<div class="end">';
+  h += '<div class="en">' + e.name + '</div>';
+  h += '<div>' + e.bio + '</div>';
+  h += '<div style="height:14px"></div>';
+  h += '<div class="note">' + e.type + '结局 · 享年 ' + S.age + ' 岁 · 终于 ' + RANKS[S.rank] + ' · 第 ' + S.year + ' 年</div>';
+  h += '</div>';
+  h += '<div style="height:16px"></div>';
+  h += '<button class="primary" data-act="restart">再来一局</button>';
+  h += '<button data-act="gallery">看看图鉴</button>';
+  h += '<div class="foot">结局已收入图鉴（' + gallery().length + ' / 16）</div>';
+  app.innerHTML = h;
+}
+
+/* ============ 事件绑定 ============ */
+app.addEventListener("click", function(ev){
+  var el = ev.target.closest("[data-act]");
+  if(!el) return;
+  var act = el.getAttribute("data-act");
+  ev.preventDefault();
+
+  if(act === "gallery"){ renderGallery(); return; }
+  if(act === "back"){ render(); return; }
+  if(act === "randName"){
+    var inp = document.getElementById("nameInput");
+    if(inp) inp.value = randName();
+    return;
+  }
+  if(act === "bg"){
+    window.__selBg = el.getAttribute("data-id");
+    markBg(window.__selBg);
+    return;
+  }
+  if(act === "start"){
+    var inp2 = document.getElementById("nameInput");
+    var nm = (inp2 && inp2.value.trim()) || randName();
+    nm = nm.slice(0,6);
+    if(BLACKLIST.indexOf(nm)>=0) nm = randName();
+    S = newState(nm, window.__selBg || "scholar");
+    startPrologue();
+    return;
+  }
+  if(act === "resume"){
+    S = loadSave();
+    if(!S){ render(); return; }
+    startYear();
+    return;
+  }
+  if(act === "fresh"){ S = null; render(); return; }
+  if(act === "choose"){ chooseOption(parseInt(el.getAttribute("data-i"),10)); return; }
+  if(act === "proChoose"){ choosePrologue(parseInt(el.getAttribute("data-i"),10)); return; }
+  if(act === "proNext"){ proNext(); return; }
+  if(act === "next"){ afterOption(); return; }
+  if(act === "nextYear"){ nextYear(); return; }
+  if(act === "end"){ showEnding(el.getAttribute("data-id")); return; }
+  if(act === "restart"){ restart(); return; }
+});
+
+window.addEventListener("keydown", function(e){
+  if(e.key === "Escape" && S && S.phase !== "ending"){ render(); }
+});
+
+render();
+</script>
+</body>
+</html>
