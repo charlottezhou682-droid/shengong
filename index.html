@@ -491,7 +491,7 @@ var FORCED = [
    ]},
 
   {id:"C_CHILD", title:"喜脉", once:true, w:98,
-   cond:function(s){ return s.year>=5 && s.rank>=2 && s.stats.恩宠>=58 && s.stats.健康>=58 && s.flags.indexOf("有子嗣")<0 && s.flags.indexOf("绝嗣")<0; },
+   cond:function(s){ return s.year>=5 && s.rank>=2 && s.stats.恩宠>=58 && s.stats.健康>=58 && s.flags.indexOf("有子嗣")<0 && s.flags.indexOf("绝嗣")<0 && s.flags.indexOf("皇帝驾崩")<0; },
    text:"太医的手指在你腕上停了很久，然后跪下去，声音放得很轻：「恭喜娘娘，是喜脉。」\n殿里的人都笑了。只有你自己知道，这一胎生下来，往后的路会宽一些，也会窄一些——从此你的命，不只你一条。",
    opts:[
      {t:"留下这个孩子", eff:{健康:-8, 恩宠:6}, flag:["有子嗣"], r:"你把手放在小腹上，点了头。从这一日起，你吃什么、走几步、几时睡，都有人记着。夜里你常常醒，醒了就摸摸肚子，确认还在。"},
@@ -541,7 +541,7 @@ var FORCED = [
    ]},
 
   {id:"C_CLOUD", title:"云台观", once:true, w:99,
-   cond:function(s){ return s.rank>=3 && s.stats.恩宠<=33 && s.flags.indexOf("宫外势力")<0 && s.flags.indexOf("已回宫")<0; },
+   cond:function(s){ return s.rank>=3 && s.rank<8 && s.stats.恩宠<=33 && s.flags.indexOf("有子嗣")<0 && s.flags.indexOf("皇帝驾崩")<0 && s.flags.indexOf("宫外势力")<0 && s.flags.indexOf("已回宫")<0; },
    text:"恩宠淡了，旨意也淡了。一纸文书把你送去云台观，说是清修，其实是遣。来传旨的是{内侍}，他把文书递给你时，眼睛看着别处。",
    opts:[
      {t:"带发修行，暗中联络旧人", eff:{恩宠:-20, 心机:8}, flag:["宫外势力"], r:"你没有剃度。每月十五，都有一个卖香烛的人在观后门等你。"},
@@ -618,6 +618,8 @@ function fillNames(t){
   o["皇长子"] = "皇长子";
   o["皇子"] = "皇长子";
   o["家"] = familyName();
+  o["名"] = (S && S.name) ? S.name : "你";
+  o["姓名"] = (S && S.name) ? S.name : "你";
   o["苏答应"] = "苏答应";
   return String(t).replace(/\{([^{}]+)\}/g, function(m, k){
     return o[k] != null ? o[k] : m;
@@ -639,7 +641,7 @@ function newState(name, bgId){
     age:16, year:1, rank:0, yearsAtRank:0,
     stats:{恩宠:bg.stats.恩宠, 心机:bg.stats.心机, 人缘:bg.stats.人缘, 健康:bg.stats.健康, 气运:bg.stats.气运},
     money:bg.money,
-    flags:[], fired:[], queue:[], qi:0, recent:[],
+    flags:[], fired:[], queue:[], qi:0, recent:[], wBias:{},
     coldYears:0, weakYears:0, chongYears:0, non议:0,
     talentUsed:false, proIdx:0,
     phase:"prologue", pending:null, log:[]
@@ -882,11 +884,15 @@ function pickEvents(){
     });
   }
 
+  function evWeight(e){
+    return (e.w||10) * ((S.wBias && S.wBias[e.id]) || 1);
+  }
+
   while(out.length < n && pool.length){
     var total = 0, j;
-    for(j=0;j<pool.length;j++) total += (pool[j].w||10);
+    for(j=0;j<pool.length;j++) total += evWeight(pool[j]);
     var r = Math.random()*total, idx = 0;
-    for(j=0;j<pool.length;j++){ r -= (pool[j].w||10); if(r<=0){ idx=j; break; } }
+    for(j=0;j<pool.length;j++){ r -= evWeight(pool[j]); if(r<=0){ idx=j; break; } }
     var ev = pool.splice(idx,1)[0];
     out.push(ev);
     if(ev.once) S.fired.push(ev.id);
@@ -943,6 +949,13 @@ function softList(){
 function startYear(){
   S.phase = "event";
   S.qi = 0;
+  if(!S.wBias || !Object.keys(S.wBias).length){
+    S.wBias = {};
+    EVENTS.forEach(function(e){
+      var r = Math.random();
+      S.wBias[e.id] = r < 0.12 ? 0.2 : (r > 0.88 ? 1.7 : 0.6 + Math.random()*0.8);
+    });
+  }
   S.queue = pickEvents();
   if(!S.queue.length){
     S.queue = [{
@@ -1363,7 +1376,7 @@ app.addEventListener("click", function(ev){
   if(act === "start"){
     var inp2 = document.getElementById("nameInput");
     var nm = (inp2 && inp2.value.trim()) || randName();
-    nm = nm.slice(0,6);
+    nm = nm.replace(/[<>&"'`]/g, "").slice(0,6) || randName();
     if(BLACKLIST.indexOf(nm)>=0) nm = randName();
     S = newState(nm, window.__selBg || "scholar");
     startPrologue();
